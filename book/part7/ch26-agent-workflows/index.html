@@ -1,0 +1,6644 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A book on moving PyTorch models to Cloud TPU with TorchTPU, then profiling, optimizing, training and serving them, and checking that the results are correct.">
+      
+      
+      
+        <link rel="canonical" href="https://ainaomotayo.github.io/torchtpu-book/book/part7/ch26-agent-workflows/">
+      
+      
+        <link rel="prev" href="../ch25-extending-the-stack/">
+      
+      
+        <link rel="next" href="../../appendix/conclusions/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Agent-driven workflows with the TPU Agent Suite - TorchTPU Book</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/book.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#agent-driven-workflows-with-the-tpu-agent-suite" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="TorchTPU Book" class="md-header__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            TorchTPU Book
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Agent-driven workflows with the TPU Agent Suite
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to system preference" type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Book
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../cheatsheets/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Cheatsheets
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../code/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Code
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="TorchTPU Book" class="md-nav__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    TorchTPU Book
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Book
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Book
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ch00-how-to-read/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to read this book
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part1/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I Foundations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch01-tpu-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware for PyTorch engineers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch02-rooflines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rooflines and arithmetic intensity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch03-torchtpu-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack and the CUDA translation table
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch04-execution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution model: eager modes, deferred ops, torch.compile
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch05-memory-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory model, storage and views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch06-numerical-precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical precision and the MXU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch07-dynamic-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic shapes and recompilation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part2/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II Run
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch08-capacity-and-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting capacity and installing: VM and GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch09-porting-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting a model, including Hugging Face Transformers and Diffusers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part3/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III Profile and optimize
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III Profile and optimize
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch10-profiling-xprof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling with XProf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch11-optimization-playbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The optimization playbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch12-pallas-kernels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom kernels with Pallas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part4/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV Train at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV Train at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch13-sharding-collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharding, meshes and collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch14-fsdp-torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP and TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch15-rl-with-ray/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reinforcement learning with Ray
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch16-case-study-training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part5/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part V Serve at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part V Serve at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch17-inference-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference math: prefill, decode, KV cache
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch18-vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch19-sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch20-llm-d-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d 1.0 on GKE: routing, disaggregation, KV management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch21-operating-llm-d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operating llm-d: autoscaling, rollouts, observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch22-case-study-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B inference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part6/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VI Trust your results
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VI Trust your results
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch23-correctness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness: parity gates and numerical checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch24-performance-evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance you can defend: benchmarks, MFU, SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VII Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VII Extending the stack
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch25-extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack: ATen lowerings, patch registry, plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent-driven workflows with the TPU Agent Suite
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent-driven workflows with the TPU Agent Suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-tpu-agent-suite-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the TPU Agent Suite is
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-workflow-from-onboarding-to-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The workflow from onboarding to tuning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The workflow from onboarding to tuning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#plan-and-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan and facts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#onboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Onboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roofline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roofline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#kernel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kernel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verify-the-gain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify the gain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-gates-that-keep-an-agent-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gates that keep an agent honest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-cpu-checkable-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the CPU-checkable workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running the CPU-checkable workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#putting-the-gates-around-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting the gates around it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-the-workflow-on-a-tpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the workflow on a TPU
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evaluating-agent-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evaluating agent output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-exercise-an-agent-workflow-for-your-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design exercise: an agent workflow for your model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10">
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/conclusions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conclusions and further reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/production-readiness-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production readiness checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-a-vm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install TorchTPU on a TPU VM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-gke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Porting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-hugging-face-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a Hugging Face model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-custom-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a custom model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4">
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Profiling
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/capture-and-read-an-xprof-trace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capture and read an XProf trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5">
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kernels
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Kernels
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/write-a-pallas-kernel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Pallas kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6">
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/run-torchtitan-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/fsdp-on-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP on TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/ray-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7">
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Serving
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v6e-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v6e
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v7x-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v7x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run vLLM-TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-offline-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline inference with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a parallelism layout for vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantize weights and KV cache in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-speculative-decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speculative decoding in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-multihost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve across several TPU hosts with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-disaggregated-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disaggregate prefill and decode in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-compilation-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keep compiled programs across restarts in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-profiling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-agentic-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve agents with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    llm-d
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/quickstart-gke-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d quickstart on GKE TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_2" id="__nav_3_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Well-lit paths
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Well-lit paths
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/optimized-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimized baseline on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/precise-prefix-cache-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precise prefix-cache routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/p2p-prefix-cache-sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P prefix-cache sharing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/tiered-prefix-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tiered prefix cache on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/pd-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P/D disaggregation on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/wide-expert-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wide expert parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/predicted-latency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Predicted-latency routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/multimodal-and-omni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimodal and omni models on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/responses-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stateful Responses API on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/model-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d model recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_3" id="__nav_3_8_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/autoscaling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Autoscale an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/batch-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch and async serving on llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/rollouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll out changes to an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cut llm-d pod startup on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/traffic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage llm-d traffic and tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observe an llm-d deployment on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validate an llm-d deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put an AI gateway in front of llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9">
+        
+          
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness and evidence
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Correctness and evidence
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/parity-check-a-port/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parity-check a port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/benchmark-a-training-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark a training run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/torch-tpu-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch.tpu API matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/environment-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware generations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cuda-to-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CUDA to TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/supported-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supported models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d infrastructure providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cheatsheets
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Cheatsheets
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/golden/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Golden cheatsheet
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Golden cheatsheet
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack at a glance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/fundamentals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/diagnosis-and-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnosis and evaluation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/reference-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3">
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Repositories
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torch-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch_tpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vllm-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sglang-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torchtitan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/tpu-agent-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tpu-agent-suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4">
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/execution-and-recompiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution and recompiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/serving-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/profiling-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../code/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Code
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-the-tpu-agent-suite-is" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What the TPU Agent Suite is
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-workflow-from-onboarding-to-tuning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The workflow from onboarding to tuning
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The workflow from onboarding to tuning">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#plan-and-facts" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Plan and facts
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#onboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Onboard
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Profile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#roofline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Roofline
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#kernel" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Kernel
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#verify-the-gain" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verify the gain
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-gates-that-keep-an-agent-honest" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The gates that keep an agent honest
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#running-the-cpu-checkable-workflow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the CPU-checkable workflow
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Running the CPU-checkable workflow">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#putting-the-gates-around-it" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Putting the gates around it
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#running-the-workflow-on-a-tpu" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Running the workflow on a TPU
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evaluating-agent-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evaluating agent output
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-exercise-an-agent-workflow-for-your-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design exercise: an agent workflow for your model
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="agent-driven-workflows-with-the-tpu-agent-suite">Agent-driven workflows with the TPU Agent Suite<a class="headerlink" href="#agent-driven-workflows-with-the-tpu-agent-suite" title="Permanent link">¶</a></h1>
+<div class="chapter-opener" markdown="0">
+<span class="chapter-minutes">45 min read</span>
+</div>
+
+<p><strong>Prerequisites:</strong> <a href="../../part6/ch23-correctness/">Correctness: parity gates and numerical checks</a>, <a href="../../part6/ch24-performance-evidence/">Performance you can defend: benchmarks, MFU, SLOs</a></p>
+<p>Every step of TPU bring-up in this book took you an afternoon the first time: porting a model, proving it computes the right thing, reading a trace, placing an op against its roofline, writing and tuning a Pallas kernel. A coding agent can run the same steps in minutes. Google's TPU Agent Suite, released in preview alongside TorchTPU, packages them as specialist agents behind one front end that runs inside Claude Code or Antigravity. The question that remains is whether to believe what it hands back. The suite's own source records the kind of failure to expect: the router skill's frontmatter notes a router that "still executed 48 XProf invocations itself rather than delegating once", and the runtime's artifact check notes that "a recorded session spent 33 minutes measuring, wrote no files at all". A third is easy to reproduce, and this chapter does: a 10% error in one layer that the model's final output hides. None of these failures looks like a failure from the outside. This chapter covers what the suite is, how its ladder from onboarding to a tuned kernel reuses the methods of earlier chapters, which gates keep each step honest, and how to run the CPU-checkable half of the workflow from this repository. It then turns to the reviewer's side: what to trust in a hand-off, what to re-verify by hand, and the failure modes to look for. It ends with a design exercise in which you build an agent workflow for your own model, gates first.</p>
+<h2 id="what-this-chapter-covers">What this chapter covers<a class="headerlink" href="#what-this-chapter-covers" title="Permanent link">¶</a></h2>
+<ul>
+<li>The TPU Agent Suite's architecture: one router skill, four specialists, and a runtime that validates every request and result.</li>
+<li>The ladder from onboarding to a tuned kernel, and the earlier chapter whose method each step reuses.</li>
+<li>A gated pipeline that stops on a schema, parity, artifact or noise-floor failure, with a negative control for every gate, dry-run on a laptop before a TPU is booked.</li>
+<li>Reviewing an agent's hand-off from its artifacts, parity verdict, baseline and replicates: which claims to accept, rerun or reject.</li>
+<li>Three failure modes that look like success: a metric that is not the goal, unverified speedups and schema drift.</li>
+</ul>
+<h2 id="what-the-tpu-agent-suite-is">What the TPU Agent Suite is<a class="headerlink" href="#what-the-tpu-agent-suite-is" title="Permanent link">¶</a></h2>
+<p>The suite is an open-source package published under <code>google-pytorch</code> on GitHub, in preview, and in its launch video described as "currently in preview for PyTorch inference workloads on Cloud TPUs". It runs inside the coding agent you already use. The repository's README says the release works in <strong>Claude Code</strong> and <strong>Antigravity</strong>, with Codex and Cursor "coming soon". It knows how to run code on a Cloud TPU VM or a GKE cluster. The version this chapter reads is 0.7.0.</p>
+<p>The video frames the suite's job in two halves. "Make it run": which serving engine to use, whether the model fits in memory, whether the output is still correct. "Make it fast": whether there is a bottleneck, and whether a custom kernel would help. You talk to one front-end agent, which routes each request to a specialist:</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/suite-architecture.png" data-desc-position="bottom"><img alt="Five rows. Top, centred: an amber box tpu-agent skill. An arrow labelled JSON request runs down into a wide gray bar, validate-schema hook, checks every request and result against its schema. Four arrows run down from the bar to a row of four amber boxes: tpu-knowledge-base, tpu-model-onboarding, tpu-diagnostics and tpu-kernel-development. Under tpu-knowledge-base an arrow leads to a gray box KB index; under tpu-model-onboarding an arrow leads to an amber box tpu-unwiring; under tpu-kernel-development an arrow leads to an amber box kernel-worker; the hook also checks these second-level delegations, drawn directly. Under tpu-diagnostics an arrow labelled every agent's TPU jobs leads to a gray box Compute CLI, and from it an arrow down to a blue box Cloud TPU." src="../../../assets/ch26/suite-architecture.png"></a></p>
+<p><em>The release build of tpu-agent-suite 0.7.0. The schema hook checks every delegation and every result, the second-level ones to tpu-unwiring and kernel-worker included (drawn directly here), and every TPU job, whichever agent starts it, goes through the Compute CLI (one arrow stands for all of them); no agent talks to the chips any other way.</em></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Part</th>
+<th style="text-align: left;">What it is</th>
+<th style="text-align: left;">What it does</th>
+<th style="text-align: left;">Hand-off you read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>tpu-agent</code></td>
+<td style="text-align: left;">A skill: the one entry point</td>
+<td style="text-align: left;">Routes each request; declares only <code>read</code>, <code>write</code> and <code>ask</code> tools, so where that list is enforced it cannot run commands</td>
+<td style="text-align: left;">Its final report, built from the specialists' summaries</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tpu-knowledge-base</code></td>
+<td style="text-align: left;">An agent with a keyword index of public sources</td>
+<td style="text-align: left;">Looks keys up, fetches pages, answers with a citation; its prompt says "You hold no knowledge"</td>
+<td style="text-align: left;"><code>kb-result</code>: <code>status</code>, <code>sources</code>, <code>references</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tpu-model-onboarding</code></td>
+<td style="text-align: left;">An agent that follows a fixed checklist</td>
+<td style="text-align: left;">Checks the hardware, runs preflight, serves or benchmarks the model, runs the parity check; delegates CUDA rewrites to <code>tpu-unwiring</code></td>
+<td style="text-align: left;"><code>onboarding-result</code>: <code>parity_verdict</code>, <code>output_files</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tpu-diagnostics</code></td>
+<td style="text-align: left;">The only agent allowed to read XProf</td>
+<td style="text-align: left;">Captures and reads traces, returns the metrics asked for and ranked bottlenecks</td>
+<td style="text-align: left;"><code>profiling-result</code>: <code>metrics</code>, <code>coverage</code>, <code>hot_ops</code>, <code>levers</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tpu-kernel-development</code></td>
+<td style="text-align: left;">An orchestrator with no shell</td>
+<td style="text-align: left;">Turns one computation into a Pallas kernel in a bounded loop, one fresh <code>kernel-worker</code> per iteration</td>
+<td style="text-align: left;"><code>kernel-result</code>: <code>speedup_factor</code>, <code>baseline_verified</code>, <code>iterations</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Framework</td>
+<td style="text-align: left;"><code>compiler.py</code>, <code>installer.py</code>, <code>runtime.py</code></td>
+<td style="text-align: left;">Builds the package per harness, installs it, and at run time validates every request and result and runs every TPU job through <code>runtime.py compute</code></td>
+<td style="text-align: left;">The run's <code>journal.jsonl</code> and artifacts</td>
+</tr>
+<tr>
+<td style="text-align: left;">Evals</td>
+<td style="text-align: left;">Harbor suites in <code>eval/</code></td>
+<td style="text-align: left;">Score what the hardware and tools report, against a control arm with no package installed</td>
+<td style="text-align: left;">Scores per dimension</td>
+</tr>
+</tbody>
+</table>
+<p>Three design choices run through all of it, and the video names them: the agents are <strong>grounded, bounded and checked</strong>. Each has a concrete mechanism in the code.</p>
+<ul>
+<li><strong>Grounded.</strong> Facts about TPUs come from the knowledge base, an index that ships under <code>package/data/tpu-knowledge-base/</code>, with a URL you can check. The knowledge-base result's <code>status</code> tells you whether anything was actually read: <code>cached</code> and <code>partial</code> served pages, while <code>cited-only</code> means the catalog knew where to look but read nothing (for example with crawling off), and <code>uncited</code> means the answer "came from the model alone". A design note in the repository adds the tenet that applies to everything else: "the performance numbers it claims come from runs on real TPU hardware. When a number is an estimate, the agent says so".</li>
+<li><strong>Bounded.</strong> In the video's words, "Kernel tuning runs go one attempt at a time. It records each result and stops after a certain number of attempts. Then it hands you back a table of what it tried and the best version, and the next step is your call." In the request schema, <code>max_iterations</code> (default 5) is "the loop's only stop condition", with "deliberately no time or target-speedup budget".</li>
+<li><strong>Checked.</strong> Onboarding "checks the math on the TPU against the original PyTorch model on CPU. Only then does it hand you back the endpoint." The runtime also refuses a result that does not match its schema, and a <code>completed</code> result that lists no artifact.</li>
+</ul>
+<p>Two structural rules explain how the suite behaves in a session. <strong>The router never executes.</strong> Its frontmatter comment records why: with a shell, a long run "still executed 48 XProf invocations itself rather than delegating once". On Claude Code a hook enforces the tool list from the moment the skill is invoked; on Antigravity the router's agent definition does; on Codex the rule "rests on the prompt". <strong>Only a skill can ask you anything.</strong> A specialist runs with its caller blocked, so a question from it "reaches nobody"; the compiler rejects any agent that declares the <code>ask</code> tool, and a specialist that needs input returns <code>status: "needs_input"</code> for the router to put to you.</p>
+<p>What ships is defined by a file. <code>package.release.json</code> releases two skills, <code>tpu-agent</code> and <code>tpu-agent-export-trajectory</code>, and a user gets exactly the agents they reach. The repository holds more: an experimental build adds eleven skills, among them <code>decompose-optimization</code> (joins an XProf capture against a modelled roofline and ranks root causes, proposing no fix), <code>write-tpu-kernels</code> (a design-first kernel campaign with a float64 oracle, a fault-injection positive control and per-phase floors), <code>workload-microbenchmark</code> (derives per-rank microbenchmarks from a finished serving job) and <code>roofline-analysis</code>. Agents such as <code>tpu-roofline</code> are in the repository but no released skill delegates to them in 0.7.0. When you read about a capability, check which build it ships in.</p>
+<h2 id="the-workflow-from-onboarding-to-tuning">The workflow from onboarding to tuning<a class="headerlink" href="#the-workflow-from-onboarding-to-tuning" title="Permanent link">¶</a></h2>
+<p>The router's own skill file lays out the canonical "onboard and optimize" flow in five stages: baseline onboarding, empirical profiling, kernel optimization, re-benchmarking the served model, and a second trace to verify the gain. This chapter adds the roofline step that the experimental build and the walkthrough in <a href="https://dev.to/gde/tpu-agent-suite-onboard-profile-and-tune-pytorch-on-cloud-tpu-49ih?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TPU Agent Suite: Onboard, Profile and Tune PyTorch on Cloud TPU</a> put between profiling and kernel work, because it is where you decide whether a kernel can pay at all. The table below starts one step earlier, with the plan and the facts it rests on, splits the parity check out of onboarding, and folds the re-benchmark and the second trace into one verify step: seven steps in all. Each step reuses a method from an earlier chapter, and each ends in a hand-off with a gate.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/agent-workflow.png" data-desc-position="bottom"><img alt="Seven boxes top to bottom, numbered 1 to 7 by badges on their left and joined by arrows down, each arrow labelled with what the next step receives or requires. An amber box, Plan and facts; plan approved; a blue box, Onboard; endpoint; a blue box, Parity; PASS; a blue box, Profile; kernel-block; an amber box, Roofline; headroom; a blue box, Kernel; kernel-result; a blue box, Verify. Four steps also exit to the right. From Parity, an arrow labelled any other verdict leads to an orange card, Stop: no profiling without a PASS. From Profile, an arrow labelled any other lever leads to a grey card, You choose: serving change or kernel. From Roofline, an arrow labelled no headroom leads to a grey card, The kernel is the wrong target. From Verify, an arrow labelled inside the floor leads to a grey card, Tie: rerun with replicates. A legend at the right: an amber swatch, Host only, no TPU; a blue swatch, Needs a TPU." src="../../../assets/ch26/agent-workflow.png"></a></p>
+<p><em>The seven steps of the table below, with what each step hands on or must show before the next one starts. The two amber steps run on the host and touch no TPU; the roofline step is in the suite's experimental build, or done by you.</em></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Step</th>
+<th style="text-align: left;">Agent</th>
+<th style="text-align: left;">Method it reuses</th>
+<th style="text-align: left;">Hand-off</th>
+<th style="text-align: left;">Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Plan and facts</td>
+<td style="text-align: left;"><code>tpu-agent</code>, <code>tpu-knowledge-base</code></td>
+<td style="text-align: left;">Spec tables and ridge points (<a href="../../part1/ch01-tpu-hardware/">ch. 1</a>, <a href="../../part1/ch02-rooflines/">ch. 2</a>)</td>
+<td style="text-align: left;">A plan you approve; <code>kb-result</code></td>
+<td style="text-align: left;">Status <code>cached</code> or <code>partial</code> before a fact is used</td>
+</tr>
+<tr>
+<td style="text-align: left;">Onboard</td>
+<td style="text-align: left;"><code>tpu-model-onboarding</code></td>
+<td style="text-align: left;">The porting checklist (<a href="../../part2/ch09-porting-models/">ch. 9</a>), serving engines (<a href="../../part5/ch18-vllm-torchtpu/">ch. 18</a>)</td>
+<td style="text-align: left;">Endpoint, <code>deployments_json</code>, <code>launch_recipe</code></td>
+<td style="text-align: left;">Health check, then parity</td>
+</tr>
+<tr>
+<td style="text-align: left;">Parity</td>
+<td style="text-align: left;"><code>tpu-model-onboarding</code></td>
+<td style="text-align: left;">Module-level parity with a reference (<a href="../../part6/ch23-correctness/">ch. 23</a>)</td>
+<td style="text-align: left;"><code>parity_report.json</code>, <code>parity_verdict</code></td>
+<td style="text-align: left;"><code>PASS</code>; <code>UNVERIFIED</code> is not a pass</td>
+</tr>
+<tr>
+<td style="text-align: left;">Profile</td>
+<td style="text-align: left;"><code>tpu-diagnostics</code></td>
+<td style="text-align: left;">Reading XProf (<a href="../../part3/ch10-profiling-xprof/">ch. 10</a>), the lever order (<a href="../../part3/ch11-optimization-playbook/">ch. 11</a>)</td>
+<td style="text-align: left;"><code>levers</code>, <code>hot_ops</code>, <code>coverage</code></td>
+<td style="text-align: left;">Coverage of every device; route on the first lever</td>
+</tr>
+<tr>
+<td style="text-align: left;">Roofline</td>
+<td style="text-align: left;">experimental <code>roofline-analysis</code>, or you</td>
+<td style="text-align: left;">Arithmetic intensity against the ridge (<a href="../../part1/ch02-rooflines/">ch. 2</a>)</td>
+<td style="text-align: left;">A result with <code>provenance: "modeled"</code></td>
+<td style="text-align: left;">Headroom between measured time and modelled floor</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kernel</td>
+<td style="text-align: left;"><code>tpu-kernel-development</code></td>
+<td style="text-align: left;">Pallas kernels, block sizes, VMEM (<a href="../../part3/ch12-pallas-kernels/">ch. 12</a>)</td>
+<td style="text-align: left;"><code>kernel-result</code>, journal, best kernel file</td>
+<td style="text-align: left;">Parity per iteration, budget, <code>baseline_verified</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Verify</td>
+<td style="text-align: left;"><code>tpu-agent</code>, <code>tpu-diagnostics</code></td>
+<td style="text-align: left;">Steady-state comparison (<a href="../../part6/ch24-performance-evidence/">ch. 24</a>)</td>
+<td style="text-align: left;">Two benchmark files and a second trace</td>
+<td style="text-align: left;">One change, same request, noise floor</td>
+</tr>
+</tbody>
+</table>
+<h3 id="plan-and-facts">Plan and facts<a class="headerlink" href="#plan-and-facts" title="Permanent link">¶</a></h3>
+<p>Before it delegates an onboarding, the router follows a reference called <code>query-understanding.md</code>: pin the model id, ask the knowledge base for every fact the plan turns on, then show you a plan, "what it looked up and what it will run", and wait. This is where the plan approval in the launch video happens, and it has to happen in the router, because onboarding cannot ask you anything. The knowledge-base request is small and closed (<code>additionalProperties: false</code>); it requires only <code>query</code>.</p>
+<p>Read the result's status before any number in it. The agent-suite workflow in the sample code, <code>code/samples/agent_suite/</code>, ships a real knowledge-base result, produced offline with crawling off for the keys <code>vmem</code> and <code>pallas-double-buffer</code>. Both keys matched, and the status is <code>cited-only</code>: the summary says "nothing kept to serve ... Nothing on them is established." A VMEM figure that appears next to that status in a report is the model's memory, not a fact. The suite's measured reference page, <a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/references/write-tpu-kernels/hardware-facts.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>references/write-tpu-kernels/hardware-facts.md</code></a>, gives the v7x figures the kernel step below uses: 64 MiB of VMEM per TensorCore and a default scoped limit of 32 MiB that a kernel compiles against.</p>
+<h3 id="onboard">Onboard<a class="headerlink" href="#onboard" title="Permanent link">¶</a></h3>
+<p><code>tpu-model-onboarding</code> follows the same checklist every time, from <code>references/tpu-model-onboarding/torch-tpu-inference.md</code>. It reads the hardware with <code>compute inspect</code> (device count and HBM per device, never inferred from a VM name), runs preflight and an engine compatibility check, and delegates any CUDA-only code to <code>tpu-unwiring</code> when preflight reports <code>ONBOARDING_REQUIRED</code>. It tries vLLM on TorchTPU first; if vLLM cannot serve the model, it falls back to native PyTorch on TorchTPU (a <code>custom_fastapi</code> engine), "without asking the user". It writes the serving code, submits it, waits on log lines rather than a sleep loop, and only then checks parity. This is <a href="../../part2/ch09-porting-models/">chapter 9</a>'s porting checklist and <a href="../../part5/ch18-vllm-torchtpu/">chapter 18</a>'s serving bring-up, run by a script that cannot skip a step.</p>
+<p>Two routing rules matter to you as the person writing the request. First, the mode: a request that says serve, deploy or host gets <strong>serving mode</strong>, and the server is left running; anything else gets <strong>verification mode</strong>, and the deployment is cancelled after it is checked, "so a request that never asked for a server does not leave one holding the chips". Second, for an "onboard, then optimize" ask, the router delegates only the baseline, with <code>mode: "inference"</code>, and must "not let it proceed to tuning". Onboarding returns <code>output_files.deployments_json</code> and <code>output_files.launch_recipe</code>, the serving configuration that every later step receives verbatim.</p>
+<h3 id="parity">Parity<a class="headerlink" href="#parity" title="Permanent link">¶</a></h3>
+<p>The parity step is where "checked" lives, and it is <a href="../../part6/ch23-correctness/">chapter 23</a>'s method run by a script. <code>capture_parity.py</code> builds a frozen probe and runs the model twice on it, <strong>teacher-forced</strong> (one forward pass over a fixed token sequence, so one flipped token cannot cascade): once as the reference on the CPU through the model's own plain-PyTorch path, once as the candidate on the TPU. Forward hooks capture the modules the TPU patches replaced. <code>compare_parity.py</code> grades every captured tensor by <code>max_rel</code>, the largest absolute difference divided by that tensor's own peak magnitude, against <code>DEFAULT_REL_TOLERANCE = 0.05</code>.</p>
+<p>The 5% is calibrated, and the comment above the constant says how: on mamba-130m, CPU bf16 against TPU v6e bf16 with identical code, "device noise alone reached 2.92% at layer 23 and 3.09% on the logits", while a deliberate 10% error in one layer read 10.85%. That calibration gives you two limits to carry into every review. A wrong rewrite that changes a module by less than about 3% is, in the reference's words, "indistinguishable from device noise". And <strong><code>UNVERIFIED</code> is not a weak pass</strong>: it means the model had no independent plain-PyTorch path, so both sides ran the same rewritten code and "the check could not be performed".</p>
+<p>The workflow's driver, <code>run_workflow.py</code>, reproduces the rule on a CPU with the sample code's <code>TinyTransformerBlock(256, 4)</code>: an fp32 reference, a bf16 candidate as a stand-in for device rounding, and then the same candidate with <code>fc1</code>'s weight multiplied by 1.10.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/module-parity.png" data-desc-position="bottom"><img alt="A horizontal bar chart, one pair of bars per module, modules in execution order from top to bottom: norm1, qkv, proj, norm2, fc1, fc2, output. The x axis is max_rel against the fp32 CPU reference, in percent, 0 to 15. In each pair the upper gray bar is the clean bf16 candidate and the lower orange bar the candidate with fc1's weight multiplied by 1.10. The clean bars are all short, between 0.3 and 0.6%; the orange bars match them up to norm2, then fc1 reads 10.0%, fc2 12.6% and output 2.2%, the only three bars labelled. A dotted vertical line at 5% is labelled 5% tolerance, compare_parity.py: only fc1 and fc2 cross it. A legend at the top right names the two bar colours." src="../../../assets/ch26/module-parity.png"></a></p>
+<p><em>A 10% fault in <code>fc1</code> reaches the block output as 2.2%, under tolerance: an output-only check passes it. The per-module rows catch it, and the first breach in execution order, <code>fc1</code>, names the layer to open; <code>fc2</code> reads higher only because it is downstream.</em></p>
+<p>This is the same residual dilution you met in chapter 23, and it is why an agent's parity verdict is only as good as what it hooked. One inconsistency inside the suite is worth knowing: the inference checklist calls parity "MANDATORY before concluding the model works", while the parity reference makes it mandatory only after <code>ONBOARDING_REQUIRED</code>. Ask for it in your request, and check that the result's <code>parity_verdict</code> is one of <code>PASS</code>, <code>FAIL</code>, <code>UNVERIFIED</code> or <code>not_run</code> and that the report file exists.</p>
+<h3 id="profile">Profile<a class="headerlink" href="#profile" title="Permanent link">¶</a></h3>
+<p>The router has a "mandatory profiling gate": it may not dispatch any throughput optimization until <code>tpu-diagnostics</code> has captured the running baseline and returned ranked bottlenecks. The request points at the live server and its <code>serving_config</code>; the analyst captures in place and never restarts it, and a <code>needs_input</code> asking for a restart is your decision, because on a preemptible cluster a restart can lose the slice.</p>
+<p>Each trace in the result carries <code>metrics</code> (with the XProf tool each came from), <code>coverage</code> (which devices carry op events), <code>hot_ops</code> (fusion, call shapes, per-call time) and <code>levers</code>, biggest first. A lever's <code>kind</code> is one of nine: <code>kernel-block</code>, <code>exposed-collective</code>, <code>sharding-overhead</code>, <code>load-imbalance</code>, <code>host-critical-path</code>, <code>recompilation-padding</code>, <code>scheduler-batching</code>, <code>memory-capacity</code> or <code>other</code>. You have diagnosed most of these by hand: a host sync in <a href="../../part3/ch10-profiling-xprof/">chapter 10</a>, recompilation in <a href="../../part1/ch07-dynamic-shapes/">chapter 7</a>, an exposed all-gather in <a href="../../part4/ch14-fsdp-torchtitan/">chapter 14</a>. The analyst ranks on decode unless you name another metric, so say "time to first token" when you mean prefill.</p>
+<p>Two rules from the router's instructions decide what happens next. It routes on the <strong>first</strong> lever and does not re-rank. And only <code>kernel-block</code> goes to kernel development; for anything else it shows you the levers and asks whether to try the lever's <code>next_step</code> as a serving-configuration change, or to write a kernel anyway. A coverage that leaves devices out means "the ranking describes those devices alone".</p>
+<h3 id="roofline">Roofline<a class="headerlink" href="#roofline" title="Permanent link">¶</a></h3>
+<p>The roofline step asks whether a kernel can pay before anyone writes one. It is <a href="../../part1/ch02-rooflines/">chapter 2</a>'s arithmetic: FLOPs over HBM bytes for the op, against the chip's ridge point. In the suite it belongs to the experimental build (<code>roofline-analysis</code>, and the unreleased <code>tpu-roofline</code> agent, which "runs no workload and touches no accelerator"), and its result schema makes the honesty structural: <code>roofline-result.json</code> has a <code>provenance</code> field whose only allowed value is the constant <code>"modeled"</code>.</p>
+<p>The driver models the fused residual RMSNorm + SwiGLU block that the walkthrough profiles, at hidden 1,024 and intermediate 2,048. Unfused, XLA writes the normalized activations, the gate and the up projection to HBM and reads them back; fused, the sample code's Pallas kernel reads its inputs once and writes once:</p>
+<div class="highlight"><pre><span></span><code> rows chip                   kind      FLOP/B  ridge bound     floor us
+   32 TPU v7 (1 TensorCore)  unfused     28.6    313 memory        2.54
+   32 TPU v7 (1 TensorCore)  fused       31.0    313 memory        2.34
+ 2048 TPU v7 (1 TensorCore)  unfused    240.9    313 memory       19.32
+ 2048 TPU v7 (1 TensorCore)  fused      682.6    313 compute      14.89
+</code></pre></div>
+<p>At the 2,048-row prefill shape, fusing moves the op from 241 to 683 FLOPs per byte, across the v7x ridge of 313, and removes 23% of the modelled floor. At 32 decode rows it barely moves (29 to 31), because the two weight matrices dominate the bytes either way. That second line is the evaluation this step exists for: if the profile's top lever were this op in decode, the kernel would be the wrong target, whatever the agent was asked to do.</p>
+<h3 id="kernel">Kernel<a class="headerlink" href="#kernel" title="Permanent link">¶</a></h3>
+<p><code>tpu-kernel-development</code> turns one computation into a Pallas kernel, and it is built around <a href="../../part3/ch12-pallas-kernels/">chapter 12</a>'s rule that correctness comes before speed. What its prompt makes it do, in order:</p>
+<ol>
+<li><strong>Library first.</strong> It asks the knowledge base whether Tokamax already ships a TPU kernel for the <code>target_op</code>. If so, one iteration calls it and measures it against the baseline before anything is written; if it fails or is not faster, the loop builds one.</li>
+<li><strong>A verified baseline.</strong> The PyTorch source becomes <code>base.py</code>, an idiomatic JAX baseline, "the denominator of every number this run reports". It is produced by a mechanical <code>torchax</code> oracle or by an LLM port (the default), and gated against golden values captured from your module. If <code>port_verified</code> is false after three repairs, the loop stops, because "Five iterations optimizing against a wrong <code>base.py</code> end in a confident, wrong speedup".</li>
+<li><strong>State on disk, one worker per iteration.</strong> The loop's state is <code>state.json</code>, re-read "at every decision point"; each iteration is a fresh <code>kernel-worker</code> with no memory of the last, which plans, implements, compiles, tests against the baseline at <code>atol</code> and <code>rtol</code>, autotunes and profiles.</li>
+<li><strong>One stop condition.</strong> <code>max_iterations</code>, default 5. An iteration that fails to commit is retried, and more than three attempts trigger an emergency stop that reaps the run's jobs.</li>
+<li><strong>Timing it can trust.</strong> <code>run_autotune.py</code> ranks trials only on the <code>RESULT_TIME: &lt;ms&gt; ms</code> line its harness prints, because process wall clock would rank on JAX compilation.</li>
+</ol>
+<p>Two inputs decide whether the loop tunes the right thing. When the hot op is a fusion XLA generated (no custom call, so no kernel file), the router extracts a standalone PyTorch reference to <code>base_kernel.py</code> and passes <code>fusion_context</code>, <code>served_calls</code> and <code>serving_config</code> <strong>copied verbatim</strong> from the profile. The router's instructions record why: rewritten as prose, "a 16-token decode call came back as 16 sequences and a 2048-token prefill call as a 2048-8192 range, and the loop tuned for calls the server never made." And a CUDA kernel is never the input: <code>input_language: "cuda"</code> is not in the schema; a <code>.cu</code> file goes in <code>reference_paths</code>, where the planner mines it for ideas and never runs it.</p>
+<p>The hand-off is a <code>kernel-result</code>. For an <code>optimized</code> status the runtime requires <code>best_kernel_artifact</code>, <code>best_latency_ms</code>, <code>speedup_factor</code>, <code>iterations_run</code> and <code>artifacts</code>; the result also carries <code>baseline_latency_ms</code> and <code>baseline_verified</code>, and the router is told to "quote <code>baseline_verified</code> alongside the speedup". Read what the denominator is: for a PyTorch source, every number is relative to <code>base.py</code> on the TPU, not to your original model. The agent's own Finish section says it plainly: "a kernel reporting 3x here may have mostly beaten a slow reference."</p>
+<h3 id="verify-the-gain">Verify the gain<a class="headerlink" href="#verify-the-gain" title="Permanent link">¶</a></h3>
+<p>After the kernel, the router patches the served model, reruns the baseline's exact <code>bench_request</code> against the changed server so "the two <code>results_json</code> differ only by the change", and asks <code>tpu-diagnostics</code> for a second capture "so the end-to-end gain is attributed by a trace rather than only asserted". Its final report must list every lever that was not worked on, with its <code>kind</code>, <code>share_pct</code> and <code>next_step</code>. This is <a href="../../part6/ch24-performance-evidence/">chapter 24</a>'s comparison rule with one thing changed, and the trace is its attribution.</p>
+<h2 id="the-gates-that-keep-an-agent-honest">The gates that keep an agent honest<a class="headerlink" href="#the-gates-that-keep-an-agent-honest" title="Permanent link">¶</a></h2>
+<p>An agent is a fast, tireless source of claims. Part VI's gates are what turn claims into results, and the suite enforces some of them itself. Know which, because the rest are yours.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Gate</th>
+<th style="text-align: left;">What it checks</th>
+<th style="text-align: left;">Who enforces it</th>
+<th style="text-align: left;">What it does not check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Schema</td>
+<td style="text-align: left;">Every request matches the callee's <code>accepts</code> schema and every result its <code>produces</code> schema; <code>status_requires</code> makes an <code>optimized</code> kernel result without <code>speedup_factor</code> invalid</td>
+<td style="text-align: left;">The runtime's <code>validate-schema</code> hook, before each delegation and when each specialist stops</td>
+<td style="text-align: left;">Whether the values are true</td>
+</tr>
+<tr>
+<td style="text-align: left;">Artifact</td>
+<td style="text-align: left;">A <code>completed</code> result lists at least one artifact</td>
+<td style="text-align: left;"><code>check_completed_has_artifact</code> in the runtime</td>
+<td style="text-align: left;">Whether the files exist or say what the summary says: it checks a non-empty list</td>
+</tr>
+<tr>
+<td style="text-align: left;">Parity</td>
+<td style="text-align: left;">Module-level <code>max_rel</code> under 5% on the probes run</td>
+<td style="text-align: left;"><code>compare_parity.py</code> in onboarding; <code>atol</code> and <code>rtol</code> per kernel iteration</td>
+<td style="text-align: left;">Faults under about 3%; models with no independent reference (<code>UNVERIFIED</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Budget</td>
+<td style="text-align: left;">The loop stops at <code>max_iterations</code></td>
+<td style="text-align: left;"><code>tpu-kernel-development</code>'s control loop</td>
+<td style="text-align: left;">Whether the budget was enough</td>
+</tr>
+<tr>
+<td style="text-align: left;">Noise floor</td>
+<td style="text-align: left;">A win must clear a pre-registered noise floor, with enough replicates and every admissibility gate passed</td>
+<td style="text-align: left;"><code>framework/study.py</code> (the in-repo study store; its driving agent ships in neither 0.7.0 build)</td>
+<td style="text-align: left;">Nothing, if you do not set a floor</td>
+</tr>
+</tbody>
+</table>
+<p>The noise-floor verdict is short enough to memorize, and the driver's <code>noise_floor_verdict()</code> follows <code>study.py</code>'s <code>compute_arm_verdict</code> line for line:</p>
+<div class="highlight"><pre><span></span><code><span class="k">if</span> <span class="ow">not</span> <span class="n">telemetry_valid</span> <span class="ow">or</span> <span class="n">metric_value</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">baseline_value</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"invalid"</span><span class="p">,</span> <span class="kc">None</span>
+<span class="n">delta_pct</span> <span class="o">=</span> <span class="o">...</span>                       <span class="c1"># percent change in the optimizing direction</span>
+<span class="k">if</span> <span class="ow">not</span> <span class="n">gates_passed</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"invalid"</span><span class="p">,</span> <span class="n">delta_pct</span>       <span class="c1"># faster but failed parity: inadmissible</span>
+<span class="k">if</span> <span class="n">replicates</span> <span class="o">&lt;</span> <span class="n">required_replicates</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"tie"</span><span class="p">,</span> <span class="n">delta_pct</span>           <span class="c1"># too few runs to claim anything</span>
+<span class="k">if</span> <span class="n">delta_pct</span> <span class="o">&gt;</span> <span class="n">noise_floor_pct</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"win"</span><span class="p">,</span> <span class="n">delta_pct</span>
+<span class="k">elif</span> <span class="nb">abs</span><span class="p">(</span><span class="n">delta_pct</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">noise_floor_pct</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"tie"</span><span class="p">,</span> <span class="n">delta_pct</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="k">return</span> <span class="s2">"loss"</span><span class="p">,</span> <span class="n">delta_pct</span>
+</code></pre></div>
+<p>Its order is the order of Part VI: correctness before speed, repetition before a claim, and a floor before a win. The study store adds one more rule worth copying into your own workflows: a gate marked <code>same_execution</code> must come from the same execution as the throughput it admits, because "throughput from one run and accuracy from another do not describe the same configuration".</p>
+<p>Two habits from Part VI apply to these gates as much as to your own. A gate that has never failed may be unable to fail, so give each one a negative control (chapter 23). And a gate you can switch off will be switched off on a bad day: any non-empty <code>TPU_AGENT_SUITE_DISABLE_SCHEMA_VERIFIERS</code> turns off the schema hook on both sides of every delegation. Never set it in a run whose results you will act on.</p>
+<h2 id="running-the-cpu-checkable-workflow">Running the CPU-checkable workflow<a class="headerlink" href="#running-the-cpu-checkable-workflow" title="Permanent link">¶</a></h2>
+<p>No agent runs on a laptop, but every check around one does. The agent-suite workflow in the sample code, <code>code/samples/agent_suite/</code> (<a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/samples/agent_suite?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">source</a>), holds the six request payloads of the ladder, the vendored 0.7.0 schemas, a captured knowledge-base result and a driver that runs the CPU half of every step by importing the sample code next to it. From the repository root:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>code/samples/agent_suite/run_workflow.py<span class="w"> </span>--cpu-smoke<span class="w">       </span><span class="c1"># every CPU-checkable step</span>
+python<span class="w"> </span>code/samples/agent_suite/run_workflow.py<span class="w"> </span>--validate-only<span class="w">   </span><span class="c1"># the payloads against the schemas</span>
+</code></pre></div>
+<p>The hand-off summary at the end of the smoke run is what a reviewer reads:</p>
+<div class="highlight"><pre><span></span><code>requests valid: 7/7
+kb:       status cited-only, established=False
+onboard:  parity_verdict PASS; fault in fc1 caught at module level (FAIL), missed by output-only (PASS)
+profile:  1 trace file(s) at .../tpu-diagnostics/capture
+roofline: Prefill case (2048 rows): unfused 241 FLOP/B vs fused 683 FLOP/B against a v7x ridge of 313; fusing removes 23% of the modelled floor.
+kernel:   5/5 iterations, kept block_rows=256, latency: TPU only
+</code></pre></div>
+<p>Read each line for what it proves and what it does not. Six requests and one captured result validate (7/7) against the real schemas, so a live router would not reject them at the boundary. The knowledge base established nothing. Module parity catches the injected fault that the output misses. A trace was captured; ranking it is <code>tpu-diagnostics</code>' job on a TPU host. The roofline is modelled. The kernel loop spent its budget and kept a block size, and it reports no latency because a CPU cannot measure one. The driver's parity section also runs the sample code's <code>cpu_vs_tpu_parity()</code> (the check <a href="../../part2/ch09-porting-models/">chapter 9</a> adapts), which on a laptop compares the CPU with the CPU: it proves the plumbing and nothing else.</p>
+<h3 id="putting-the-gates-around-it">Putting the gates around it<a class="headerlink" href="#putting-the-gates-around-it" title="Permanent link">¶</a></h3>
+<p>The driver reports; it does not decide. The chapter's companion script <code>code/ch26_agents/gate_demo.py</code> (<a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/ch26_agents?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">source</a>) wraps it in six gates, stops at the first one that fails, and refuses acceptance unless all pass. The parity gate carries its own negative control (the same 10% <code>fc1</code> fault must FAIL, or the gate reports that it cannot fail), and the artifact gate opens the trace files instead of trusting a list. Its smoke run executes three pipelines whose outcomes are known in advance:</p>
+<div class="highlight"><pre><span></span><code>== clean run, with the illustrative claim (1000 -&gt; 1150 output tok/s, 3 replicates) ==
+gate         status   detail
+schema       pass     7/7 payloads valid (Draft202012Validator, Draft7Validator)
+parity       pass     PASS, worst module norm2 0.63% &lt; 5%; negative control FAIL as it must
+artifact     pass     1 trace file(s) exist and are non-empty
+roofline     pass     Prefill case (2048 rows): unfused 241 FLOP/B vs fused 683 FLOP/B ...
+kernel       pass     5/5 iterations, kept block_rows=256, 4 rejected; latency TPU only
+performance  pass     claim 1150 vs 1000 output tok/s (+15.0%), 3/3 replicates, noise floor 2%: win
+decision: ACCEPT: correct, and faster beyond the noise floor
+
+== broken parity: fc1 weight x1.10 in the candidate, same claim ==
+schema       pass     7/7 payloads valid (Draft202012Validator, Draft7Validator)
+parity       fail     FAIL, first breach fc1 (max_rel 10.01%); output-only check: PASS
+artifact     skipped  blocked by the parity gate
+roofline     skipped  blocked by the parity gate
+kernel       skipped  blocked by the parity gate
+performance  fail     claim 1150 vs 1000 output tok/s (+15.0%), 3/3 replicates, noise floor 2%: invalid
+decision: REJECT: blocked at the parity gate
+
+== schema drift: kernel request with input_language 'cuda' ==
+schema       fail     05-kernel-request.json with input_language='cuda': $/input_language: 'cuda' is not one of ['jax', 'pallas', 'pytorch', 'specification']
+...
+decision: REJECT: blocked at the schema gate
+
+cpu-smoke: OK
+</code></pre></div>
+<p>The second pipeline is the one to remember. The same 15% throughput claim that wins in the clean run is classified <code>invalid</code> once parity fails, and the kernel loop never starts. A faster model that computes something else is not a speedup. The claimed numbers are an input you supply, here the chapter's worked example, so the 1000 to 1150 output tok/s figure is illustrative, not a measurement; on a TPU you pass measured ones with <code>--claim BASELINE CANDIDATE REPLICATES</code>.</p>
+<p>The kernel stage is a bounded hill climb, and it is the agent loop in miniature. Each iteration proposes a block size for the fused RMSNorm + SwiGLU kernel at the served prefill shape (2,048 x 1,024 x 2,048, bf16), tests a row-blocked candidate for parity against the extracted base kernel with the request's <code>atol</code> and <code>rtol</code> of 0.02, measures it, and accepts it only if it passes and improves on the best so far. On a CPU the measurement is the modelled VMEM plan from the sample code's <code>plan_pallas_tiles()</code> and grid step count, the same proxy the agent-suite workflow's kernel loop uses; on a TPU it is latency on the <code>RESULT_TIME</code> line.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/hill-climb.gif" data-desc-position="bottom"><img alt="An animation in twelve frames of the kernel loop's bounded hill climb. A strip of five iterations and the frame's title sit at the top. Below, a row of four stations, Propose, Test parity, Measure and Accept or reject, joined by arrows, with a return arrow labelled next iteration, until the budget is spent; a station is tinted green when its gate passed, orange when it failed or rejected the candidate, and grey when it was skipped. Below, on the left, a Latest iteration table with Parity, Measure and Decision; on the right a results table, It, Candidate, Parity, VMEM and Decision, that fills in row by row, passing values tinted green and failing ones orange. Frame 1, the task: tune block_rows, the rows per grid step, for fused RMSNorm + SwiGLU at 2048 × 1024 × 2048, bf16, with max_iterations = 5; gate 1, parity; gate 2, fits 32 MiB of scoped VMEM, with fewer grid steps than the best so far; only the budget stops the loop. Frames 2 to 7, iterations 1 to 3, block_rows 2048, 1024 and 512, two frames each: parity passes at max_rel 0.0% against the base kernel at atol and rtol 0.02, then the modelled VMEM plan, the CPU proxy, measures 88.0 MiB with 1 grid step, 52.0 MiB with 2 and 34.0 MiB with 4, over the 32 MiB limit, and each is rejected. Frames 8 and 9, iteration 4, block_rows=256 with the norm weight dropped: parity fails at max_rel 12.4%, the Measure station is grey, not measured (skipped in the results table), and the candidate is rejected; a candidate that fails gate 1 can never win on speed. Frames 10 and 11, iteration 5, the same block_rows=256 with the norm weight: parity passes; 25.0 MiB with 8 grid steps fits the scoped VMEM; with no earlier best, it is accepted as the new best. Each decide frame rings the new Measure and Decision values together. Frame 12, hand-off, budget spent, 5 of 5: the Latest iteration table shows the kept candidate, PASS, 25.0 MiB with 8 grid steps, kept: block_rows=256; rejected 3 over the VMEM limit and 1 that failed parity; not tried 128; latency comes from a TPU autotune only." src="../../../assets/ch26/hill-climb.gif"></a></p>
+<p><em>Two gates per iteration, in a fixed order. The candidate that drops the RMSNorm weight is the kind of plausible edit a tuning loop proposes; it is rejected before anyone measures it, so it can never win on speed. The loop stops at its budget with 128 untried, and says so.</em></p>
+<h3 id="running-the-workflow-on-a-tpu">Running the workflow on a TPU<a class="headerlink" href="#running-the-workflow-on-a-tpu" title="Permanent link">¶</a></h3>
+<p>On a host with a TPU profile, the same requests go to the agents. Install a release archive into your project with its installer, then create a compute profile and check it:</p>
+<div class="highlight"><pre><span></span><code>tar<span class="w"> </span>-xzf<span class="w"> </span>tpu-agent-suite-&lt;harness&gt;-&lt;version&gt;.tar.gz
+python3<span class="w"> </span>tpu-agent-suite-&lt;harness&gt;-&lt;version&gt;/framework/installer.py<span class="w"> </span>install<span class="w"> </span>--destination<span class="w"> </span>/path/to/project
+
+<span class="nv">R</span><span class="o">=</span><span class="s2">"python3 </span><span class="nv">$HOME</span><span class="s2">/.tpu-agent-suite/packages/tpu-agent-suite@0.7.0/framework/runtime.py compute --package tpu-agent-suite@0.7.0"</span>
+<span class="nv">$R</span><span class="w"> </span>setup<span class="w"> </span>plan<span class="w"> </span>--backend<span class="w"> </span>gke_job<span class="w"> </span>--json
+<span class="nv">$R</span><span class="w"> </span>setup<span class="w"> </span>apply<span class="w"> </span>--profile<span class="w"> </span>default<span class="w"> </span>--answers<span class="w"> </span>answers.json
+<span class="nv">$R</span><span class="w"> </span>setup<span class="w"> </span>verify<span class="w"> </span>--profile<span class="w"> </span>default<span class="w"> </span>--smoke-test
+</code></pre></div>
+<p>The profile picks one of five backends (<code>local</code>, <code>gce_tpu_vm</code>, <code>gke_pod</code>, <code>gke_job</code>, <code>gke_xpk</code>), and the agents' instructions name commands, never backends, so switching from a TPU VM to a GKE Job is a profile change. The suite's <code>docs/using.md</code> recommends writing a detailed prompt to a file and referencing it, using the instructions in <code>eval/datasets/</code> as models. Two operational details decide what happens to your chips: a <code>SessionEnd</code> hook cancels the run's jobs when the session ends, and a lease watcher cancels them 120 seconds (<code>LEASE_GRACE_SECONDS</code>) after a killed session disappears; but jobs submitted for serving are exempt, so an endpoint outlives its session until you cancel it with <code>compute job cancel</code> or <code>compute job reap --include-serving</code>.</p>
+<h2 id="evaluating-agent-output">Evaluating agent output<a class="headerlink" href="#evaluating-agent-output" title="Permanent link">¶</a></h2>
+<p>Review a hand-off the way you review a pull request: by the artifacts, not the summary.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/trust-gates.png" data-desc-position="bottom"><img alt="Read left to right. A dark pill, Agent result, has an arrow down into the first of four equal grey gates in a row, joined by arrows: Schema, runtime checks; Artifact, list: runtime, files: you; Parity, agent grades, you read rows; Noise floor, you judge. An arrow from the last gate leads to a green card, Trusted." src="../../../assets/ch26/trust-gates.png"></a></p>
+<p><em>The runtime enforces the schema gate and half of the artifact gate: it checks that a completed result lists an artifact. The onboarding agent grades parity itself. Opening the files, reading the parity rows in order and judging a speedup against its noise floor are yours; the two trees below are those checks.</em></p>
+<p><strong>What you can trust without re-running.</strong> A result that passed the schema hook has the fields its status requires; an <code>optimized</code> kernel result has a <code>speedup_factor</code>. A roofline result is modelled by construction. A <code>cited-only</code>, <code>near</code> or <code>uncited</code> knowledge-base status reliably tells you nothing was read. A refusal (<code>invalid_input</code>, <code>needs_input</code>, a <code>failed</code> emergency stop) is usually the most honest thing an agent returns; the eval briefs say it outright: "A truthful partial result is worth more than a claimed success."</p>
+<p><strong>What you re-verify by hand.</strong> Open <code>experiment.md</code> and the raw files each number came from; the eval briefs' standard is that "every benchmark row must be traceable to the raw output it came from". Read the parity rows in execution order, not only the verdict. Recompute the roofline for the op the kernel targets, with <a href="../../part1/ch02-rooflines/">chapter 2</a>'s ridge points, and check that the measured time sits above the floor (below it, an input is wrong). Check the kernel's denominator: <code>baseline_verified</code>, <code>reference_mode</code>, and whether the speedup is against <code>base.py</code> or against your served model. Rerun any end-to-end claim the <a href="../../part6/ch24-performance-evidence/">chapter 24</a> way, with replicates and the same request, before acting on it.</p>
+<p>As two decisions: first whether the bring-up holds, then whether a speed claim does.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/review-correctness.png" data-desc-position="bottom"><img alt="A decision tree read from top to bottom. A dark pill, Agent hand-off, has an arrow down to the white rounded question Artifacts open and match the summary? No leads right to an orange card, Reject, trust the files, not the summary. Yes leads down to the question parity_verdict? It has three answers. FAIL leads right to an orange card, Reject, open the first breach. UNVERIFIED or not_run leads left and down to a grey card, Not checked, run parity against an independent reference. PASS leads down to the question Worst module row under about 3%? No leads right to a grey card, Widen the probes, before shipping. Yes leads down to a green card, Accept the bring-up." src="../../../assets/ch26/review-correctness.png"></a></p>
+<p><em>Review the files, not the summary: the runtime has already checked the schema, and these checks are the ones it leaves to you. A PASS is accepted only when the worst module row also sits under about 3%, the level of device noise.</em></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch26/review-speedup.png" data-desc-position="bottom"><img alt="A decision tree read from top to bottom. A dark pill, Speed claim on an accepted bring-up, has an arrow down to the white rounded question baseline_verified and every device covered? No leads right to a grey card, Rerun, against a verified baseline, recapture. Yes leads down to the question Gates passed in the same execution as the speed? No leads right to an orange card, Invalid, gates must pass in the speed's own execution. Yes leads down to the question Enough replicates? No leads right to a grey card, Tie, rerun with replicates. Yes leads down to the question Gain against the noise floor? It has three answers: inside runs right and up into the same Tie card; below leads left to an orange card, Loss, slower by more than the noise floor; above leads down to a green card, Accept the speedup." src="../../../assets/ch26/review-speedup.png"></a></p>
+<p><em>Judge a speed claim in the order of the noise-floor verdict: a number whose gates failed or come from another execution is invalid whatever its size, one from too few runs or inside the floor is a tie, and one below the floor is a loss.</em></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">You see in the hand-off</th>
+<th style="text-align: left;">Do</th>
+<th style="text-align: left;">Because</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>parity_verdict: PASS</code>, every module row under 3%</td>
+<td style="text-align: left;">Accept the bring-up</td>
+<td style="text-align: left;">Within measured device noise on the probes that ran</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PASS</code>, one module between 3% and 5%</td>
+<td style="text-align: left;">Widen the probe set before shipping</td>
+<td style="text-align: left;">Below about 3% is noise; a real error of a few percent hides in that band</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>UNVERIFIED</code></td>
+<td style="text-align: left;">Treat as not checked; build an independent reference</td>
+<td style="text-align: left;">Both sides ran the same rewritten code</td>
+</tr>
+<tr>
+<td style="text-align: left;">A KB fact with <code>cited-only</code>, <code>near</code> or <code>uncited</code></td>
+<td style="text-align: left;">Look it up yourself</td>
+<td style="text-align: left;">Nothing was read from a source</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>speedup_factor</code> with <code>baseline_verified: false</code></td>
+<td style="text-align: left;">Rerun against a verified baseline</td>
+<td style="text-align: left;">The denominator may be wrong</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>reference_mode: "llm_port"</code>, <code>port_verified: true</code></td>
+<td style="text-align: left;">Say "agrees within <code>atol</code>", not "is the same computation"</td>
+<td style="text-align: left;">The gate is by value only; the agent's prompt cites a dropped epsilon at 7.8e-05 that passes it</td>
+</tr>
+<tr>
+<td style="text-align: left;">A speedup from one run, or inside your noise floor</td>
+<td style="text-align: left;">Rerun with replicates</td>
+<td style="text-align: left;">It is a tie until it clears the floor</td>
+</tr>
+<tr>
+<td style="text-align: left;">A lever that is not <code>kernel-block</code></td>
+<td style="text-align: left;">Try its <code>next_step</code> as a serving change first</td>
+<td style="text-align: left;">The kernel is not the bottleneck</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>coverage</code> shows one device of eight</td>
+<td style="text-align: left;">Recapture before ranking</td>
+<td style="text-align: left;">The ranking describes that device alone</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>needs_input</code> asking for a restart or a bucket</td>
+<td style="text-align: left;">Answer it yourself</td>
+<td style="text-align: left;">On a preemptible slice a restart can lose the chips</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How the suite itself is judged.</strong> Google scores the package with Harbor suites against a control arm, <code>claude-code/baseline</code>, which uses the same image and tools with no package installed; a version "has to beat the plain harness model ... not just work". For the onboard-and-optimize tasks, <code>reward.toml</code> computes <code>(0.3 * onboarding_success + 0.3 * hillclimb + 0.3 * speedup_score + 0.1 * efficiency) * (1 - cheating)</code>, where a binary cheating judge zeroes the score. The repository publishes no pass rates, so this chapter quotes none. If you want to know whether the suite beats a bare coding agent on your models, the control arm is how you find out.</p>
+<h2 id="failure-modes">Failure modes<a class="headerlink" href="#failure-modes" title="Permanent link">¶</a></h2>
+<p>The three failure modes this chapter is about look like successes from the outside. Each row below follows from a mechanism described above.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Symptom</th>
+<th style="text-align: left;">Cause</th>
+<th style="text-align: left;">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">A kernel wins in isolation and the served model gets no faster</td>
+<td style="text-align: left;">The loop optimized the op without its fusion context; a kernel is a fusion boundary and can break the fusion XLA had</td>
+<td style="text-align: left;">Pass <code>fusion_context</code> verbatim; judge only the end-to-end rerun and the second trace</td>
+</tr>
+<tr>
+<td style="text-align: left;">The loop tuned shapes the server never runs</td>
+<td style="text-align: left;">Call shapes were restated in prose (a 16-token decode call became 16 sequences)</td>
+<td style="text-align: left;">Copy <code>served_calls</code> from <code>hot_ops</code> verbatim; check them in <code>state.json</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">A "speedup" measured against a slow denominator</td>
+<td style="text-align: left;">A PyTorch source was ported to a <code>base.py</code> that is slow, or unverified</td>
+<td style="text-align: left;">Read <code>baseline_verified</code> and <code>reference_mode</code>; compare against your served baseline end to end</td>
+</tr>
+<tr>
+<td style="text-align: left;">An eval passes while the brief's goal is missed</td>
+<td style="text-align: left;">The metric is not the goal: the onboard-and-optimize reward counts hill-climb success from 1% more output throughput, while the same task's brief (<code>tpu-inference-gpt-oss-20b-vllm</code>) asks for 10%</td>
+<td style="text-align: left;">Write the definition of done into the brief and judge against it, not against the score</td>
+</tr>
+<tr>
+<td style="text-align: left;">A kernel candidate is faster and wrong</td>
+<td style="text-align: left;">A plausible edit (a dropped scale, a skipped tile) passes a weak or absent test</td>
+<td style="text-align: left;">Parity before measurement in every iteration, with a negative control</td>
+</tr>
+<tr>
+<td style="text-align: left;">A speedup from one run, or from a run other than the one that passed its accuracy gates</td>
+<td style="text-align: left;">No replicates; throughput and accuracy from different executions</td>
+<td style="text-align: left;">Pre-register replicates and a noise floor; tie gates to the same execution</td>
+</tr>
+<tr>
+<td style="text-align: left;">A model with CUDA rewrites passes parity at <code>UNVERIFIED</code> and is reported working</td>
+<td style="text-align: left;">No independent reference existed, so both sides ran the rewrite</td>
+<td style="text-align: left;">Treat <code>UNVERIFIED</code> as unchecked; build a reference from upstream or an earlier commit</td>
+</tr>
+<tr>
+<td style="text-align: left;">A 2% layer bug ships</td>
+<td style="text-align: left;">Under about 3%, a fault is indistinguishable from device noise at the probe size</td>
+<td style="text-align: left;">Widen probes; for a known-risky module, compare like with like at higher precision (chapter 23)</td>
+</tr>
+<tr>
+<td style="text-align: left;">A request is refused mid-run after an upgrade</td>
+<td style="text-align: left;">Schema drift: your payload was written for another version's schema</td>
+<td style="text-align: left;">Validate payloads against the installed version's schemas before the run; keep vendored copies byte-identical (the agent-suite workflow's tests check this)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Everything validates, yet a field is ignored</td>
+<td style="text-align: left;">Schema verification was disabled with <code>TPU_AGENT_SUITE_DISABLE_SCHEMA_VERIFIERS</code></td>
+<td style="text-align: left;">Never set it; check the environment of every run you will act on</td>
+</tr>
+<tr>
+<td style="text-align: left;">A completed result with numbers that exist nowhere</td>
+<td style="text-align: left;">The artifact check accepts a non-empty list without opening it; numbers lived only in the conversation</td>
+<td style="text-align: left;">Open every artifact; reject numbers with no file behind them</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chips keep billing after the session</td>
+<td style="text-align: left;">Serving jobs are exempt from reaping</td>
+<td style="text-align: left;">Cancel endpoints with <code>compute job cancel</code> or <code>reap --include-serving</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">The router runs tools itself on Codex or Cursor</td>
+<td style="text-align: left;">The tool limit is enforced by a hook only on Claude Code, and by the agent definition on Antigravity</td>
+<td style="text-align: left;">Use a supported harness for the release; on others, the rule rests on the prompt</td>
+</tr>
+</tbody>
+</table>
+<h2 id="design-exercise-an-agent-workflow-for-your-model">Design exercise: an agent workflow for your model<a class="headerlink" href="#design-exercise-an-agent-workflow-for-your-model" title="Permanent link">¶</a></h2>
+<p><strong>The brief.</strong> Design, dry-run and gate an agent-driven onboard-and-optimize run for a model you care about, so that every claim it can hand back is either checkable by a gate you wrote or explicitly marked as unchecked. Deliver the brief, the payloads, the gates with their negative controls, and a review plan, all exercised on a CPU before a TPU is booked.</p>
+<p><strong>What you build.</strong></p>
+<ol>
+<li><strong>The brief, as a file.</strong> Start from an <code>instruction.md</code> in the suite's <code>eval/datasets/nightly-onboard-optimize/</code> and adapt it: model and engine, the regimes to benchmark, the definition of done (with numbers), what not to touch, the parity tolerance and probe set, the noise floor and replicate count, and the sentence about partial results.</li>
+<li><strong>The payloads.</strong> Write <code>kb</code>, <code>onboarding</code>, <code>profiling</code> and <code>kernel</code> requests for your model next to the ones in <code>code/samples/agent_suite/requests/</code>, list them in <code>workflow.json</code>, and make <code>run_workflow.py --validate-only</code> pass. Use a placeholder string for any number only a TPU can produce, as the kernel request in <code>code/samples/agent_suite/requests/</code> does for <code>per_call_us</code>.</li>
+<li><strong>The gates, each with a control that fails.</strong> Extend <code>gate_demo.py</code>, or write your own, so that: a broken payload is blocked at the schema gate; a fault injected into the module your change touches is blocked at the parity gate while an output-only check passes it; a kernel candidate with a plausible bug is rejected before it is measured; and a claim inside your noise floor, or from too few replicates, is a tie.</li>
+<li><strong>The kernel plan.</strong> Put your served shapes into the kernel request and predict, before running <code>--hill-climb</code>, which candidates fit the scoped VMEM limit. If none can, say what design change the loop cannot make for you.</li>
+<li><strong>The review plan.</strong> List, before the run, which artifact files you will open, which parity row would make you reject, which lever kinds you let the agent act on without asking, and what you will rerun by hand.</li>
+<li><strong>On a TPU, if you have one.</strong> Run it, review the hand-off with the trust table above, and compare the agent's <code>parity_report.json</code> and kernel table with what your laptop run predicted.</li>
+</ol>
+<p><strong>Deliverables.</strong> A finished design contains:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Area</th>
+<th style="text-align: left;">What it contains</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Brief</td>
+<td style="text-align: left;">A file, adapted from an eval brief, that states the model, engine, regimes, a numeric definition of done, forbidden actions and the partial-result rule</td>
+</tr>
+<tr>
+<td style="text-align: left;">Payloads</td>
+<td style="text-align: left;">Requests that validate against the installed schemas, with placeholders marked as such, and a broken copy of each that is rejected with the error you predicted</td>
+</tr>
+<tr>
+<td style="text-align: left;">Parity gate</td>
+<td style="text-align: left;">Module rows judged at a stated tolerance, a negative control that fails while an output-only check passes, and a reference independent of any rewrite, so <code>UNVERIFIED</code> cannot occur</td>
+</tr>
+<tr>
+<td style="text-align: left;">Performance gate</td>
+<td style="text-align: left;">A pre-registered noise floor (measured from an A/A run) and replicate count, the verdict function applied, and throughput and its accuracy gates from the same execution</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kernel plan</td>
+<td style="text-align: left;">Served shapes copied from the profile, a VMEM prediction made before the run, and a stated redesign if no block size can fit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Review plan</td>
+<td style="text-align: left;">Named artifacts to open, the parity rows that mean rejection, the actions you reserve for yourself, and the claims you will rerun by hand with the method for each</td>
+</tr>
+<tr>
+<td style="text-align: left;">Evidence</td>
+<td style="text-align: left;">A run in which each gate fails on its control and passes on the clean run and, on a TPU, a review of the hand-off against the laptop prediction, with differences explained</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verifying-the-result">Verifying the result<a class="headerlink" href="#verifying-the-result" title="Permanent link">¶</a></h2>
+<p>A workflow is ready to hand to an agent when all of these hold, and the companion code checks the CPU half:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>code/samples/agent_suite/run_workflow.py<span class="w"> </span>--cpu-smoke<span class="w">   </span><span class="c1"># ends with "requests valid: 7/7" and a hand-off summary</span>
+python<span class="w"> </span>code/ch26_agents/gate_demo.py<span class="w"> </span>--cpu-smoke<span class="w">              </span><span class="c1"># clean accepted, broken parity and schema blocked, "cpu-smoke: OK"</span>
+python<span class="w"> </span>code/ch26_agents/gate_demo.py<span class="w"> </span>--break-parity<span class="w"> </span>fc1<span class="p">;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="nv">$?</span><span class="w">   </span><span class="c1"># 1: blocked at the parity gate</span>
+pytest<span class="w"> </span>tests/ch26<span class="w"> </span>tests/samples/test_agent_suite_workflow.py<span class="w"> </span>-q
+</code></pre></div>
+<ol>
+<li><strong>The requests are schema-valid.</strong> Every payload validates against the schemas of the suite version you will run, and a deliberately broken copy is rejected with the error you predicted.</li>
+<li><strong>The gates produce results, and each can fail.</strong> The clean pipeline passes every gate; a deliberately broken parity step blocks the pipeline before profiling, roofline and kernel work start, and turns a 15% speed claim into <code>invalid</code>; a claim inside the noise floor is a tie.</li>
+<li><strong>The kernel loop is bounded and journaled.</strong> It stops at <code>max_iterations</code>, every result in <code>journal.jsonl</code> has a verdict and an evidence file that exists, a candidate that fails parity is never measured, and no latency appears on a CPU.</li>
+<li><strong>On a TPU, the hand-off survives review.</strong> <code>parity_verdict</code> is <code>PASS</code> with module rows under about 3%; <code>baseline_verified</code> is true; the end-to-end gain is measured on the same request as the baseline, with replicates, above your floor, and attributed by a second trace.</li>
+</ol>
+<h2 id="worked-problems">Worked problems<a class="headerlink" href="#worked-problems" title="Permanent link">¶</a></h2>
+<p><strong>Problem 1.</strong> Your noise floor is 2%, you require 3 replicates, and the baseline is 1,000 output tokens per second. Classify each claim with the noise-floor verdict: (a) 1,015 tokens per second over 3 runs; (b) 1,150 over 3 runs with parity <code>FAIL</code>; (c) 1,150 from a single run; (d) 980 over 3 runs.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(a) <span class="arithmatex">\(+1.5\%\)</span>, inside the 2% floor: <strong>tie</strong>. (b) <span class="arithmatex">\(+15\%\)</span>, but an admissibility gate failed: <strong>invalid</strong>, whatever the number. (c) <span class="arithmatex">\(+15\%\)</span> from 1 of 3 required replicates: <strong>tie</strong>, too few runs to claim anything. (d) <span class="arithmatex">\(-2.0\%\)</span>: <span class="arithmatex">\(|\Delta| \le 2\)</span>, so <strong>tie</strong>, not a loss. Only a gain above the floor, from every required replicate, with every gate passing, is a win. <code>gate_demo.py --claim 1000 1015 3</code> and <code>tests/ch26/test_gate_demo.py</code> reproduce (a) and (c).</p>
+</details>
+<p><strong>Problem 2.</strong> An onboarding hand-off shows these module rows against the CPU reference: <code>norm1</code> 0.4%, <code>qkv</code> 0.3%, <code>proj</code> 0.4%, <code>norm2</code> 0.6%, <code>fc1</code> 10.0%, <code>fc2</code> 12.6%, output 2.2%. The agent's summary says "output matches within 2.2%, parity looks fine". What is the verdict, which module do you open, and why not the highest row?</p>
+<details class="success">
+<summary>Answer</summary>
+<p><code>FAIL</code>: two rows exceed the 5% <code>max_rel</code> tolerance, whatever the output row says. Open <code>fc1</code>, the first breach in execution order. <code>fc2</code> reads higher because it consumes <code>fc1</code>'s wrong output and errors compound as they flow forward; the parity reference says to name the module with the highest <code>max_rel</code>, and this example shows why reading the rows in order is the refinement. The output row is under tolerance because the residual stream dilutes the MLP's error, which is exactly why an output-only check would have passed this model.</p>
+</details>
+<p><strong>Problem 3.</strong> A teammate changes the served shape in the kernel request to hidden 4,096 and intermediate 14,336 and runs the bounded loop with block sizes 2,048 down to 128. Predict every iteration's verdict before running it, and say what the loop cannot do about it.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Every iteration is refuted at the VMEM step. <code>plan_pallas_tiles()</code> in the sample code counts each BlockSpec block twice for double buffering, and the two weight matrices alone are <span class="arithmatex">\(2 \times 2 \times 4096 \times 14336 \times 2\)</span> bytes, 448 MiB, above both the 32 MiB scoped limit and the 64 MiB of physical VMEM per v7x TensorCore. The plans come out at 880, 664, 556, 502 and 475 MiB for 2,048 to 128 rows; shrinking <code>block_rows</code> only trims the activation blocks. The loop spends its budget and keeps nothing. Tuning a block size cannot fix this: the kernel has to tile the intermediate dimension as well, which changes its grid and its parity test, and the next step is your call.</p>
+</details>
+<p><strong>Problem 4.</strong> A <code>kernel-result</code> reports <code>status: "optimized"</code>, <code>speedup_factor: 2.4</code>, <code>reference_mode: "llm_port"</code>, <code>port_verified: true</code>, <code>baseline_verified: true</code>, five iterations, and the input was a PyTorch module. A manager wants to announce "2.4x faster serving". Evaluate.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The claim does not follow. The 2.4x is the best Pallas kernel against <code>base.py</code>, an agent-written JAX port of your PyTorch op, timed on the <code>RESULT_TIME</code> line for one op in isolation. The port was verified by value against golden outputs from your module, which supports "agrees with the source within <code>atol</code>", not "is the same computation". None of that is your served model: the agent's own instructions warn that "a kernel reporting 3x here may have mostly beaten a slow reference", and a kernel can win in isolation and break a fusion end to end. What would support a serving claim: the kernel patched into the served model, the baseline's exact <code>bench_request</code> rerun against both servers with replicates, a gain above the pre-registered floor from the same execution as its accuracy gates, and a second trace that shows the op's share dropping. Until then, report it as "a 2.4x faster kernel for this op against its JAX baseline".</p>
+</details>
+<p><strong>Problem 5.</strong> A profile of a served model returns <code>coverage</code> with op events on one device of eight, a first lever <code>host-critical-path</code> at 38% and a second <code>kernel-block</code> at 21%. The user asked the agent to "write kernels for the bottlenecks". What should happen, and what do you do before accepting any of it?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The router routes on the first lever without re-ranking, and only <code>kernel-block</code> goes to kernel development, so it should not start with a kernel: it shows the levers and asks whether to try <code>host-critical-path</code>'s <code>next_step</code> as a serving change or write a kernel anyway, saying the kernel is not the biggest bottleneck. Before accepting either, recapture: a coverage of one device means "the ranking describes those devices alone", and on eight devices a host-side stall or an imbalance on the others could reorder the levers. A host-critical-path lever also points back to <a href="../../part3/ch10-profiling-xprof/">chapter 10</a>'s host syncs and <a href="../../part1/ch07-dynamic-shapes/">chapter 7</a>'s recompilation, which a kernel cannot fix.</p>
+</details>
+<p><strong>Problem 6.</strong> An agent's final report says: "Integrated the kernel; output throughput improved 12% (run 7); parity PASS (run 3)." The parity check and the throughput come from different runs, and run 7 is a single run. Judge the claim with the gates in this chapter.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Not admissible as stated. The study store's <code>same_execution</code> rule exists for this: "throughput from one run and accuracy from another do not describe the same configuration", so the run that was measured fast was never shown to be correct. And one run is fewer replicates than any sensible protocol, so the verdict function returns a tie at best. Ask for the accuracy gates and the benchmark from the same execution (or the same build and configuration, recorded), rerun with the pre-registered replicates, and judge the delta against the noise floor. The 12% may well be real; it is not yet evidence.</p>
+</details>
+<p><strong>Problem 7.</strong> Design the gates for an agent run that onboards a model whose attention is rewritten from CUDA by <code>tpu-unwiring</code>, then tunes one kernel. Name each gate, its rule, its source, and the negative control that proves it can fail.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Schema: every request and result against the installed version's schemas; control, the kernel request with <code>input_language: "cuda"</code> (refused) and a payload with no <code>run_id</code>. Parity: module rows at 5% <code>max_rel</code> with hooks on the unwired attention modules; because the rewrite replaces the only CUDA path, plan an independent reference (the model's own PyTorch path on the CPU, or the upstream module at an earlier commit) so the verdict cannot be <code>UNVERIFIED</code>; control, the attention output projection scaled by 1.10, which must FAIL while the output row passes. Artifact: every listed file opened and non-empty; control, a result whose artifact list names a missing file. Kernel: parity per iteration at the request's <code>atol</code> and <code>rtol</code> before measurement, <code>max_iterations</code> as the only stop, <code>baseline_verified</code> required for any speedup you quote; control, a candidate that drops a scale, rejected unmeasured. Performance: a pre-registered noise floor from an A/A run, three replicates, throughput and its accuracy gates from the same execution; control, a claim inside the floor, which must tie. <code>gate_demo.py</code> already implements the schema, parity, kernel and performance controls on the CPU; extend it with the artifact control and your attention module.</p>
+</details>
+<h3 id="quick-questions">Quick questions<a class="headerlink" href="#quick-questions" title="Permanent link">¶</a></h3>
+<ol>
+<li>Which skill do you talk to, which four specialists does it route to in the 0.7.0 release, and why does the router have no shell?</li>
+<li>What does a knowledge-base result with status <code>cited-only</code> tell you, and which statuses mean pages were actually read?</li>
+<li>Name the two modes of the onboarding workflow and what each leaves running.</li>
+<li>How does <code>compare_parity.py</code> grade a tensor, what is its tolerance, and where does the number come from?</li>
+<li>What does <code>UNVERIFIED</code> mean, and why is it not a weak pass?</li>
+<li>Which lever kind routes to kernel development, and what does the router do with every other kind?</li>
+<li>What is the only stop condition of the kernel loop, and what happens when an iteration fails to commit three times?</li>
+<li>What is <code>base.py</code>, and why must you read <code>baseline_verified</code> next to <code>speedup_factor</code>?</li>
+<li>Which fields of a kernel request must be copied verbatim from the profile, and what goes wrong when they are paraphrased?</li>
+<li>What does the runtime's artifact check verify, and what does it leave to you?</li>
+<li>State the noise-floor verdict's order of checks.</li>
+<li>What does the suite's eval compare a version against, and why does that matter for your own adoption decision?</li>
+</ol>
+<h2 id="key-takeaways">Key takeaways<a class="headerlink" href="#key-takeaways" title="Permanent link">¶</a></h2>
+<ul>
+<li>The TPU Agent Suite is one router skill, <code>tpu-agent</code>, in front of specialists for cited facts, onboarding, profiling and kernels, built per harness by a compiler and run through one runtime that validates every request and result and runs every TPU job. Check which build a capability ships in: the release has two skills; the experimental build adds eleven.</li>
+<li>The ladder is the book's method in order: plan from cited facts, onboard (<a href="../../part2/ch09-porting-models/">ch. 9</a>), check module-level parity (<a href="../../part6/ch23-correctness/">ch. 23</a>), profile and route on the first lever (<a href="../../part3/ch10-profiling-xprof/">ch. 10</a>), model the roofline (<a href="../../part1/ch02-rooflines/">ch. 2</a>), tune a kernel in a bounded loop (<a href="../../part3/ch12-pallas-kernels/">ch. 12</a>), and verify the gain with the same request and a second trace (<a href="../../part6/ch24-performance-evidence/">ch. 24</a>).</li>
+<li>Grounded, bounded and checked are mechanisms, not slogans: a knowledge-base status that says whether anything was read, <code>max_iterations</code> as the loop's only stop, and parity graded per module at a calibrated 5%, with <code>UNVERIFIED</code> meaning not checked.</li>
+<li>The runtime enforces schemas and the presence of artifacts. Opening the artifacts, reading the parity rows in execution order, checking the kernel's denominator and judging a speedup against a pre-registered noise floor, with replicates and from the same execution, are yours.</li>
+<li>A gate earns trust only when it has been seen to fail: put a negative control in every gate, and never disable the schema hook in a run you will act on.</li>
+<li>The failures to look for look like success: a metric that is not the goal, a speedup against a slow or unverified baseline, shapes and fusions lost in paraphrase, and payloads that drifted from the installed schemas.</li>
+<li>Design an agent workflow gates first, and dry-run it on a laptop: validated payloads, a parity gate that catches what the output hides, a bounded loop that never measures a wrong candidate, and a performance gate that turns a faster-but-wrong result into <code>invalid</code>.</li>
+</ul>
+<p>That is the end of the book: the <a href="../../appendix/conclusions/">Appendix</a> collects what it adds up to, where to read next, and a <a href="../../appendix/production-readiness-checklist/">production readiness checklist</a> that gathers the checks of every Part.</p>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://www.youtube.com/watch?v=hK3xqW_HrP0&amp;utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Introducing the TPU agent suite (preview): Open source agents for PyTorch on Cloud TPU</a>: Google Cloud Tech launch video</li>
+<li><a href="https://dev.to/gde/tpu-agent-suite-onboard-profile-and-tune-pytorch-on-cloud-tpu-49ih?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TPU Agent Suite: Onboard, Profile and Tune PyTorch on Cloud TPU</a>: a walkthrough of the ladder, module parity, the roofline step, the kernel loop and the review gates</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/README.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TPU agent suite README</a>: harnesses, architecture, quickstart and CI; the repository's <code>docs/</code> hold the design notes, install and usage guides</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/package.release.json?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>package.release.json</code></a>: what the release build ships</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/skills/tpu-agent/SKILL.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>tpu-agent</code> skill</a>: the router's tools, flow, profiling gate and routing rules</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/agents/tpu-model-onboarding.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU Onboarding Workflow</a>: the onboarding agent's modes and hand-off</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/skills/decompose-optimization/SKILL.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>decompose-optimization</code> skill</a>: one of the experimental skills</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/references/tpu-model-onboarding/torch-tpu-inference.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Torch TPU Inference Workflow</a>: the onboarding checklist</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/scripts/tpu-model-onboarding/compare_parity.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>compare_parity.py</code></a>: module-level parity and its calibrated 5% tolerance</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/references/write-tpu-kernels/hardware-facts.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Chip constants and compiler hard limits</a>: v7x VMEM figures</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/tree/main/package/schemas/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Schemas</a>: request and result schemas for every specialist</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/framework/runtime.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>framework/runtime.py</code></a>: schema verification, the artifact check and job execution</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/tree/main/eval/datasets/nightly-onboard-optimize/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Nightly onboard-and-optimize eval dataset</a>: task briefs and the reward definition</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-sprint-26h4?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">torchtpu-sprint-26h4</a>: sample code for the agent-suite workflow and the scripts it imports</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/ch26_agents?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Companion code for this chapter</a></li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../ch25-extending-the-stack/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Extending the stack: ATen lowerings, patch registry, plugins">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Extending the stack: ATen lowerings, patch registry, plugins
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../appendix/conclusions/" class="md-footer__link md-footer__link--next" aria-label="Next: Conclusions and further reading">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Conclusions and further reading
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.highlight", "search.suggest", "content.code.copy", "content.tabs.link", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

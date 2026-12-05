@@ -1,0 +1,6499 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A book on moving PyTorch models to Cloud TPU with TorchTPU, then profiling, optimizing, training and serving them, and checking that the results are correct.">
+      
+      
+      
+        <link rel="canonical" href="https://ainaomotayo.github.io/torchtpu-book/book/part3/ch11-optimization-playbook/">
+      
+      
+        <link rel="prev" href="../ch10-profiling-xprof/">
+      
+      
+        <link rel="next" href="../ch12-pallas-kernels/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>The optimization playbook - TorchTPU Book</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/book.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#the-optimization-playbook" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="TorchTPU Book" class="md-header__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            TorchTPU Book
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              The optimization playbook
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to system preference" type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Book
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../cheatsheets/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Cheatsheets
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../code/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Code
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="TorchTPU Book" class="md-nav__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    TorchTPU Book
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Book
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Book
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ch00-how-to-read/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to read this book
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part1/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I Foundations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch01-tpu-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware for PyTorch engineers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch02-rooflines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rooflines and arithmetic intensity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch03-torchtpu-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack and the CUDA translation table
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch04-execution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution model: eager modes, deferred ops, torch.compile
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch05-memory-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory model, storage and views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch06-numerical-precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical precision and the MXU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch07-dynamic-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic shapes and recompilation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part2/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II Run
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch08-capacity-and-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting capacity and installing: VM and GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch09-porting-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting a model, including Hugging Face Transformers and Diffusers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III Profile and optimize
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III Profile and optimize
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch10-profiling-xprof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling with XProf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The optimization playbook
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The optimization playbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#four-levers-behind-every-fix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Four levers behind every fix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-trace-to-fix-the-decision-tree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From trace to fix: the decision tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-fixes-signature-by-signature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fixes, signature by signature
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The fixes, signature by signature">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-host-bound-the-tpu-waits-between-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Host-bound: the TPU waits between programs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-recompiles-every-step-pays-a-compile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Recompiles: every step pays a compile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-memory-bound-ops-elementwise-chains-that-each-touch-hbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Memory-bound ops: elementwise chains that each touch HBM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-padding-waste-arithmetic-on-zeros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Padding waste: arithmetic on zeros
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-hidden-copies-data-moved-that-the-math-did-not-need" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Hidden copies: data moved that the math did not need
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-exposed-collectives-compute-waits-for-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Exposed collectives: compute waits for communication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-poor-mxu-utilization-busy-but-slow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Poor MXU utilization: busy, but slow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory-pressure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory pressure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-order-to-try-fixes-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The order to try fixes in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measuring-one-change-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measuring one change at a time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-worked-optimization-log-flux1-on-torchtitan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A worked optimization log: FLUX.1 on TorchTitan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-worked-example-on-a-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A worked example on a laptop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch12-pallas-kernels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom kernels with Pallas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part4/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV Train at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV Train at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch13-sharding-collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharding, meshes and collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch14-fsdp-torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP and TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch15-rl-with-ray/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reinforcement learning with Ray
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch16-case-study-training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part5/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part V Serve at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part V Serve at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch17-inference-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference math: prefill, decode, KV cache
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch18-vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch19-sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch20-llm-d-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d 1.0 on GKE: routing, disaggregation, KV management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch21-operating-llm-d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operating llm-d: autoscaling, rollouts, observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch22-case-study-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B inference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part6/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VI Trust your results
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VI Trust your results
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch23-correctness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness: parity gates and numerical checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch24-performance-evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance you can defend: benchmarks, MFU, SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part7/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VII Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VII Extending the stack
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch25-extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack: ATen lowerings, patch registry, plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch26-agent-workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent-driven workflows with the TPU Agent Suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10">
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/conclusions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conclusions and further reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/production-readiness-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production readiness checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-a-vm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install TorchTPU on a TPU VM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-gke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Porting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-hugging-face-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a Hugging Face model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-custom-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a custom model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4">
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Profiling
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/capture-and-read-an-xprof-trace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capture and read an XProf trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5">
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kernels
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Kernels
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/write-a-pallas-kernel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Pallas kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6">
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/run-torchtitan-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/fsdp-on-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP on TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/ray-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7">
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Serving
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v6e-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v6e
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v7x-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v7x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run vLLM-TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-offline-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline inference with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a parallelism layout for vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantize weights and KV cache in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-speculative-decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speculative decoding in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-multihost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve across several TPU hosts with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-disaggregated-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disaggregate prefill and decode in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-compilation-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keep compiled programs across restarts in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-profiling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-agentic-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve agents with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    llm-d
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/quickstart-gke-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d quickstart on GKE TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_2" id="__nav_3_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Well-lit paths
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Well-lit paths
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/optimized-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimized baseline on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/precise-prefix-cache-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precise prefix-cache routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/p2p-prefix-cache-sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P prefix-cache sharing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/tiered-prefix-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tiered prefix cache on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/pd-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P/D disaggregation on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/wide-expert-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wide expert parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/predicted-latency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Predicted-latency routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/multimodal-and-omni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimodal and omni models on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/responses-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stateful Responses API on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/model-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d model recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_3" id="__nav_3_8_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/autoscaling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Autoscale an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/batch-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch and async serving on llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/rollouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll out changes to an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cut llm-d pod startup on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/traffic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage llm-d traffic and tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observe an llm-d deployment on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validate an llm-d deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put an AI gateway in front of llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9">
+        
+          
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness and evidence
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Correctness and evidence
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/parity-check-a-port/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parity-check a port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/benchmark-a-training-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark a training run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/torch-tpu-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch.tpu API matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/environment-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware generations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cuda-to-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CUDA to TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/supported-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supported models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d infrastructure providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cheatsheets
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Cheatsheets
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/golden/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Golden cheatsheet
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Golden cheatsheet
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack at a glance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/fundamentals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/diagnosis-and-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnosis and evaluation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/reference-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3">
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Repositories
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torch-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch_tpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vllm-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sglang-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torchtitan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/tpu-agent-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tpu-agent-suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4">
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/execution-and-recompiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution and recompiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/serving-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/profiling-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../code/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Code
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#four-levers-behind-every-fix" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Four levers behind every fix
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#from-trace-to-fix-the-decision-tree" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        From trace to fix: the decision tree
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-fixes-signature-by-signature" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The fixes, signature by signature
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The fixes, signature by signature">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-host-bound-the-tpu-waits-between-programs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Host-bound: the TPU waits between programs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-recompiles-every-step-pays-a-compile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Recompiles: every step pays a compile
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-memory-bound-ops-elementwise-chains-that-each-touch-hbm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Memory-bound ops: elementwise chains that each touch HBM
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-padding-waste-arithmetic-on-zeros" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Padding waste: arithmetic on zeros
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-hidden-copies-data-moved-that-the-math-did-not-need" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Hidden copies: data moved that the math did not need
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#6-exposed-collectives-compute-waits-for-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        6. Exposed collectives: compute waits for communication
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#7-poor-mxu-utilization-busy-but-slow" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        7. Poor MXU utilization: busy, but slow
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#memory-pressure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Memory pressure
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-order-to-try-fixes-in" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The order to try fixes in
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#measuring-one-change-at-a-time" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Measuring one change at a time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-worked-optimization-log-flux1-on-torchtitan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A worked optimization log: FLUX.1 on TorchTitan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#a-worked-example-on-a-laptop" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A worked example on a laptop
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="the-optimization-playbook">The optimization playbook<a class="headerlink" href="#the-optimization-playbook" title="Permanent link">¶</a></h1>
+<div class="chapter-opener" markdown="0">
+<span class="chapter-minutes">45 min read</span>
+</div>
+
+<p><strong>Prerequisites:</strong> <a href="../../part1/ch05-memory-model/">Memory model, storage and views</a>, <a href="../ch10-profiling-xprof/">Profiling with XProf</a></p>
+<p>Chapter 10 ends with a trace you can trust and a list of what bounds the step. This chapter turns that list into changes. A TPU step loses time in a small number of ways, and each one leaves its own signature in a trace: gaps where the host is busy, compiles that repeat, chains of small memory-bound ops, matmuls doing arithmetic on padding, <code>copy</code> ops nobody wrote, collectives the chip waits for, and matmuls running far below their roofline. For each signature the chapter names the cause, the fix and the mechanism by which the fix works, then argues for an order to try them in, shows how to measure one change at a time without fooling yourself, and reads a published optimization log (FLUX.1 on TorchTitan, 11.49 s to 2.78 s per step) stage by stage. The companion code applies the same ladder to a small model on your laptop, checking parity before it believes any number.</p>
+<h2 id="what-this-chapter-covers">What this chapter covers<a class="headerlink" href="#what-this-chapter-covers" title="Permanent link">¶</a></h2>
+<ul>
+<li>Seven trace signatures that bound a step (host-bound, recompiles, memory-bound ops, padding waste, hidden copies, exposed collectives, poor MXU utilization), read from chapter 10's workflow.</li>
+<li>The four mechanisms behind the fixes (fewer programs, fewer bytes, fewer wasted FLOPs, hidden communication), and which signature each fix can and cannot remove.</li>
+<li>An order for trying fixes that keeps every later measurement valid, and why each step sits where it does.</li>
+<li>Reading a published optimization log stage by stage: seconds removed against percentages quoted on a shrinking base.</li>
+<li>The evidence a change needs: parity with the baseline, before and after step times taken the same way, and a trace in which the targeted signature is gone.</li>
+</ul>
+<h2 id="four-levers-behind-every-fix">Four levers behind every fix<a class="headerlink" href="#four-levers-behind-every-fix" title="Permanent link">¶</a></h2>
+<p>The TorchTitan TPU optimization guide reduces its whole strategy to two ideas: raise the work done per launched program, and reduce the number of host dispatches. Those two cover the most common case, a step that is idle between programs. Add the other two places time goes on a chip that is busy, and every fix in this chapter pulls one of four levers:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Lever</th>
+<th style="text-align: left;">What it removes</th>
+<th style="text-align: left;">Fixes that pull it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Fewer, larger programs</td>
+<td style="text-align: left;">Host dispatch and the gaps between programs</td>
+<td style="text-align: left;"><code>torch.compile</code> per block, DeferAndFuse, GraphTrainer, larger batch and model dim, removing host syncs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fewer bytes</td>
+<td style="text-align: left;">HBM round trips, layout copies, materialized intermediates</td>
+<td style="text-align: left;">Fusion under compile, zero-copy views, compact math, fused kernels that never write an intermediate (fused cross-entropy, Splash attention)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fewer wasted FLOPs</td>
+<td style="text-align: left;">Arithmetic on padding, extra MXU passes</td>
+<td style="text-align: left;">Dimensions aligned to the MXU tile, sequence packing, bf16 or one-pass matmul precision</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hidden communication</td>
+<td style="text-align: left;">Collectives the compute waits for</td>
+<td style="text-align: left;">SimpleFSDP with compile so XLA schedules collectives against matmuls, scheduler flags (<a href="../../part4/">Part IV</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>The roofline from <a href="../../part1/ch02-rooflines/">chapter 2</a> says which of the last three can help a given op: below the ridge, only fewer bytes; above it, only fewer FLOPs or a better MXU fill. The first lever is outside the roofline entirely. A step whose TPU is idle a third of the time gains nothing from making its matmuls faster.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch11/symptom-matrix.png" data-desc-position="bottom"><img alt="A two-column table, drawn with single shared rules, of seven numbered rows, headed Signature and In the trace: host above, TPU below. Each row shows a schematic trace: an amber host strip above and a TPU strip below. 1 Host-bound: amber host-work blocks each followed by an amber .item() block; on the TPU, five small blue ops then a long dashed orange idle stretch, twice. 2 Recompiles: two long amber compile blocks; under each, the TPU is idle (dashed orange) and then runs one short blue op. 3 Memory-bound ops: one host block; on the TPU, three times a blue op followed by three small teal memory-bound ops. 4 Padding waste: one host block; on the TPU, a long blue block labelled matmul followed by an orange block labelled pad. 5 Hidden copies: one host block; on the TPU, blue ops alternating with two orange copy blocks. 6 Collectives exposed: one host block; on the TPU, a blue op, a long purple block labelled all-gather, compute waits, and a blue op. 7 Poor MXU utilization: one host block; on the TPU, one long blue block labelled matmul far below its roofline. A legend reads host work (amber), TPU op (blue), memory-bound op (teal), TPU idle (dashed orange) and wasted or extra work (orange)." src="../../../assets/ch11/symptom-matrix.png"></a></p>
+<p><em>Rows 1, 2, 4 and 5 are told apart by where the orange is: idle time after a host read, idle time while compiling, padding, a copy; rows 3, 6 and 7 by a run of small elementwise ops, a collective the compute waits for, and one long, slow matmul. The sketches have no time scale; what identifies a row is the shape, not the length. The table after the figure gives each row's usual cause and first fix.</em></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Signature</th>
+<th style="text-align: left;">Likely cause</th>
+<th style="text-align: left;">First fix to try</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1. Host-bound</td>
+<td style="text-align: left;">Eager dispatch of many small ops, or a host read (<code>.item()</code>, <code>print</code>, <code>if</code> on a tensor) each step</td>
+<td style="text-align: left;"><code>torch.compile</code> each block with <code>dynamic=False</code>; read values every N steps; prefetch input</td>
+</tr>
+<tr>
+<td style="text-align: left;">2. Recompiles</td>
+<td style="text-align: left;">A new shape or a failed guard each step: growing cache, ragged batch, Python scalar</td>
+<td style="text-align: left;">Static shapes: buckets, a static cache, a 0-D length tensor; check with a compile counter</td>
+</tr>
+<tr>
+<td style="text-align: left;">3. Memory-bound ops</td>
+<td style="text-align: left;">Unfused elementwise chains: every op reads and writes HBM</td>
+<td style="text-align: left;">Compile the block so XLA fuses them; compact elementwise math (RoPE)</td>
+</tr>
+<tr>
+<td style="text-align: left;">4. Padding waste</td>
+<td style="text-align: left;">Dims not multiples of the 128-lane tile; batches padded to a long bucket</td>
+<td style="text-align: left;">Pad hidden, vocab and head dims to 128 (256 is safe); pack sequences; finer buckets</td>
+</tr>
+<tr>
+<td style="text-align: left;">5. Hidden copies</td>
+<td style="text-align: left;">A view the tiled layout cannot express, or a view passed into a compiled function</td>
+<td style="text-align: left;"><code>view</code> + <code>unbind</code> instead of <code>permute</code>; split fused projections; contiguous outputs</td>
+</tr>
+<tr>
+<td style="text-align: left;">6. Collectives exposed</td>
+<td style="text-align: left;">All-gather or reduce-scatter not overlapped with compute</td>
+<td style="text-align: left;">SimpleFSDP + compile so XLA schedules them; scheduler flags (<a href="../../part4/">Part IV</a>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">7. Poor MXU utilization</td>
+<td style="text-align: left;">Device busy, matmuls far below roofline: small matmuls, 3 or 6 float32 passes</td>
+<td style="text-align: left;">Bigger batch or dim; bf16 or "medium" precision; then a fused kernel (<a href="../ch12-pallas-kernels/">chapter 12</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>Rows 1 and 2 come first: they change what every other row measures.</p>
+<h2 id="from-trace-to-fix-the-decision-tree">From trace to fix: the decision tree<a class="headerlink" href="#from-trace-to-fix-the-decision-tree" title="Permanent link">¶</a></h2>
+<p>The tree starts where chapter 10's reading workflow ends. Each branch is a question you answer from the trace, and each leaf is a section of this chapter. Branches are ordered: you do not reach the top-ops questions until the idle and recompile questions are answered, for the same reason chapter 10 reads idle time before ranking ops.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch11/trace-to-fix.png" data-desc-position="bottom"><img alt="A two-tier triage read from top to bottom. A dark pill, A trusted trace, leads down to the white rounded question Device idle in each step? Yes leads right to a junction that reaches three orange cards, each with a title and a signature: Host sync, Gaps after a host read; Dispatch, Many tiny programs; Recompiles, Every step slow, same amount. No leads down to a gray box, Compare top op with its roofline, whose arrow leads right to a line running down, with a dot and a short arrow at each card, reaching six cards: orange Memory-bound ops, Below the ridge, elementwise; orange Padding waste, Dims not multiples of 128; orange Hidden copies, Far above, copy ops nearby; orange Exposed collectives, Collective, compute idle; orange Poor MXU use, Matmul well below its bound; and a gray card, Custom kernel, chapter 12, Near its bound, still on top. The right side of every card joins one vertical line, with a dot at each junction, that runs up the right edge and back left into A trusted trace, labelled check parity, capture again." src="../../../assets/ch11/trace-to-fix.png"></a></p>
+<p><em>A trusted trace is one that passed chapter 10's checks. The cards are the chapter's sections in order, from host-bound (two cards: a host read and dispatch look different in the host rows) to poor MXU use, then chapter 12; idle time is answered first, and every fix ends in a new capture.</em></p>
+<p>The loop back to the top is the point. A fix that removes a signature also changes the trace around it, so the next decision is made from a new capture, never from the old one. Memory pressure, the last section, has no leaf: running out of HBM is not a step-time signature, but it limits how far the levers above can go.</p>
+<h2 id="the-fixes-signature-by-signature">The fixes, signature by signature<a class="headerlink" href="#the-fixes-signature-by-signature" title="Permanent link">¶</a></h2>
+<h3 id="1-host-bound-the-tpu-waits-between-programs">1. Host-bound: the TPU waits between programs<a class="headerlink" href="#1-host-bound-the-tpu-waits-between-programs" title="Permanent link">¶</a></h3>
+<p>Two different causes produce gaps on the device rows, and chapter 10 separates them by looking at the host rows at the moment a gap starts.</p>
+<p><strong>A host read.</strong> Anything that needs a device value on the host forces the stream to drain: <code>.item()</code>, <code>.cpu()</code>, <code>print(tensor)</code>, <code>if tensor &gt; x</code>, and ops whose output shape depends on the data, such as <code>torch.masked_select</code>. The TorchTPU execution model documentation adds that in DeferAndFuse or compiled mode the same read also cuts the fused region or breaks the graph, so the cost is twofold. The fixes are the ones in <a href="../../part1/ch04-execution-model/">chapter 4</a>: read every N steps and keep metrics on the device (the TorchTitan guide's advice for loss logging), and replace data-dependent Python branches with <code>torch.where</code>. The guide also tells you to switch off per-op Python checks (shape or type validators) in benchmark runs, since they add host time in eager mode.</p>
+<p><strong>Dispatch.</strong> In the default Strict eager mode every op is its own program. Enqueueing a program costs up to about 50 µs of host time, and when programs are shorter than that the TPU runs out of work between them (the microbubbles of chapter 4). The TorchTitan guide's mental model is blunt: run uncompiled, and a small or naively configured model is idle "a large fraction of every step", while the matmuls, when they do run, are fine. Its prescription is to treat <code>torch.compile</code> as step zero of performance, not an optional lever.</p>
+<p>The three ways to put more work in each program, from least to most invasive:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><input id="__tabbed_1_3" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1">DeferAndFuse</label><label for="__tabbed_1_2">torch.compile per block</label><label for="__tabbed_1_3">GraphTrainer</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">TORCH_TPU_DEFER_AND_FUSE</span><span class="o">=</span><span class="m">1</span><span class="w">        </span><span class="c1"># read once at backend start-up</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">set_eager_mode</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">EagerMode</span><span class="o">.</span><span class="n">DEFER_AND_FUSE</span><span class="p">):</span>
+    <span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+<p>Ops are deferred and cut into programs at host reads and detected loops, then compiled at <code>-O2</code>. No model change. The execution model documentation reports up to 50% over default eager. The TorchTitan guide uses the internal path <code>torch_tpu._internal.execution_mode</code> for the same context manager; the public name is <code>torch.tpu.set_eager_mode</code> (TorchTPU API reference). It composes with compile: compiled regions run as compiled programs and DeferAndFuse fuses the eager glue between them. On a model already compiled per block the guide expects it to add little, and if a fusion crashes at the libtpu level (it names some unaligned dynamic-update-slice fusions), turn it off for that model.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">block</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">layers</span><span class="p">):</span>     <span class="c1"># blocks held in an nn.ModuleList</span>
+    <span class="n">model</span><span class="o">.</span><span class="n">layers</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="n">block</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"tpu"</span><span class="p">,</span> <span class="n">dynamic</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</code></pre></div>
+<p>Each block becomes one XLA program: its ops are fused, launched once, and scheduled together with the block's collectives. The snippet sketches what TorchTitan's <code>apply_compile</code> does; the real function is switched on by <code>--compile.enable</code> in its trainer, and the guide calls it "the single highest-impact change". Per block rather than whole model keeps activation checkpointing between blocks, so memory stays bounded. The block has to trace, which rules out data-dependent Python inside it.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="n">config</span><span class="o">.</span><span class="n">compile</span> <span class="o">=</span> <span class="n">TpuGraphTrainerCompileConfig</span><span class="p">(</span>
+    <span class="n">enable</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">components</span><span class="o">=</span><span class="p">[</span><span class="s2">"model"</span><span class="p">],</span> <span class="n">memory_policy</span><span class="o">=</span><span class="s2">"default"</span><span class="p">,</span>
+    <span class="n">optimizer_compile</span><span class="o">=</span><span class="s2">"in_graph"</span><span class="p">,</span>   <span class="c1"># optional: fold AdamW into the step graph</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>TorchTitan's <code>TpuGraphTrainer</code> traces forward, loss, backward and optionally the optimizer step with <code>make_fx</code> into one graph, and runs it as one XLA program, with a graph-level policy that decides per tensor whether to save, recompute or offload activations. The whole step must trace: no graph breaks to fall back on. The guide's limits apply: <code>optimizer_compile="in_graph"</code> costs HBM because step inputs are not donated today, and on libtpu 0.0.48 and later the recipes set <code>xla_enable_hlo_sharding_v3=False</code>, because Shardy HLO sharding v3 segfaults on GraphTrainer.</p>
+</div>
+</div>
+</div>
+<p><strong>Why not compile the whole model?</strong> The guide lists the failure modes of <code>torch.compile(model, fullgraph=True)</code> on TorchTPU: without checkpointing inside the graph all layers' activations are live at once, so deep models run out of memory at compile time or at run time; the token-embedding backward can bind incorrectly when compiled, so leave the embedding eager; lazily created buffers such as RoPE tables must exist before tracing; and even when it works it covers only forward and backward, so the loss and the optimizer step remain separate programs. No TorchTitan TPU recipe uses it.</p>
+<p><strong>The dispatch ceiling.</strong> Per-block compile leaves the optimizer step, the loss, the embedding and layout ops as separate programs, and the gaps between them set a ceiling that compiling the transformer harder cannot raise: the guide's point is that the idle is "in everything around it". Shrink that surface with the glue's own switches (<code>compile.optimizer_compile="separate_graph"</code>, <code>compile.compile_grad_norm=True</code>, <code>loss</code> in <code>compile.components</code>), keep batch and model dim large so compiled regions dominate the step, or remove the surface with GraphTrainer. The guide expects a well-sized dense model with per-block compile and the fused cross-entropy to land in the low to mid tens of percent MFU, and says that further gains come from shrinking the eager surface, not from more tuning. The TorchTitan integration post reports 51 to 52% MFU for Qwen3-8B with the functional AdamW update traced into the GraphTrainer step.</p>
+<p><strong>More work per program.</strong> The guide's largest lever at small scale is batch: a larger per-device batch raises the compute in every launched program while the dispatch cost stays the same. Push it until HBM is the limit. A larger hidden dim does the same, since matmul FLOPs grow with <span class="arithmatex">\(\text{dim}^2\)</span>; moving from 1024 to 2048 can roughly double MFU by itself. Both change the training configuration, so they are decisions to make with whoever owns the model, not free optimizations.</p>
+<h3 id="2-recompiles-every-step-pays-a-compile">2. Recompiles: every step pays a compile<a class="headerlink" href="#2-recompiles-every-step-pays-a-compile" title="Permanent link">¶</a></h3>
+<p>The signature is a host that spends each step compiling while the device idles, or (under a cache) every step slower by the same large amount; <a href="../../part1/ch07-dynamic-shapes/">chapter 7</a> has the decode loop that pays 38 to 50 ms per step for it. The cause is a shape or guard that changes every step: a growing cache, ragged batches, a Python scalar that Dynamo specializes on.</p>
+<p>The fix is static shapes. TorchTPU's backend sets <code>dynamic=False</code> when you do not pass <code>dynamic</code>, and the TorchTitan guide says to pass <code>dynamic=False</code> explicitly for training anyway, because a region left at PyTorch's default <code>None</code> can switch to dynamic shapes after a recompile, which on XLA forces padding and defeats fusion. Shapes that genuinely vary go into buckets (chapter 7's <code>bucket_for</code> and <code>padding_waste</code>), a static KV cache with a 0-D length tensor, or, where bounded dynamism fits, <code>mark_dynamic</code> with explicit bounds.</p>
+<p>A related cost is not a recompile but looks like one in a trace: a view passed into a compiled function. PjRt requires executable inputs to be contiguous, zero-offset and of the expected dtype, so TorchTPU makes a temporary eager copy of a non-trivial view before the call. When compiled functions are chained, make each one return contiguous tensors.</p>
+<p>Confirm the fix with the tools of chapter 7: a counting backend or <code>torch._dynamo</code> counters, <code>TORCH_LOGS="recompiles"</code> for the reason, and <code>torch.compiler.set_stance("fail_on_recompile")</code> to keep it fixed. The companion ladder counts compiles for every compiled rung and checks that each compiles once.</p>
+<h3 id="3-memory-bound-ops-elementwise-chains-that-each-touch-hbm">3. Memory-bound ops: elementwise chains that each touch HBM<a class="headerlink" href="#3-memory-bound-ops-elementwise-chains-that-each-touch-hbm" title="Permanent link">¶</a></h3>
+<p>In eager mode every op reads its inputs from HBM and writes its output back. A normalization, an activation, a rotary embedding and a residual add are each a few FLOPs per byte, far below the ridge, so a chain of them costs one HBM round trip per op. In a trace this is a run of short ops between the matmuls, each memory-bound.</p>
+<p><strong>Fuse them by compiling.</strong> Under <code>torch.compile</code>, XLA fuses elementwise ops, normalizations and residual additions into the surrounding fusion, so the intermediates never reach HBM. The FLUX case study measures what that is worth and how much it depends on the workload: compiling the DoubleStreamBlock takes the step from 178.61 to 159.33 ms (1.12x) at sequence length 32,768, where attention dominates, and about 3x at sequence length 640, where the elementwise work does.</p>
+<p><strong>Make the math compact.</strong> The case study's reference RoPE builds a <span class="arithmatex">\(2 \times 2\)</span> rotation matrix per frequency pair and contracts against 6-D reshaped queries and keys; the trace shows "large copy blocks". The rewrite stores <code>[cos, sin]</code> pairs and rotates with elementwise multiply-adds. The same multiplications and additions happen in the same order, so the result is bit-identical, the table is half the size, and under compile the rotation fuses with its neighbours: 159.08 to 153.60 ms (3.4%) in the compiled block.</p>
+<p><strong>Never write the intermediate at all.</strong> Some intermediates are too large to fuse away. TorchTitan's fused linear cross-entropy computes the LM-head matmul, softmax and loss one vocabulary tile at a time, so the <code>[batch, seq, vocab]</code> logits are never materialized; the guide says its main value is memory, which then pays for a larger batch, and that its throughput effect grows with batch and is neutral when the logits are small. Splash attention does the same for the attention score matrix and matters most at long sequence; at short sequence the guide calls it often a wash against TorchTPU's built-in flash SDPA. Both are Pallas kernels exposed to PyTorch through <code>torch.tpu.pallas.jax_op</code>, and both have block sizes to tune (below, and in <a href="../ch12-pallas-kernels/">chapter 12</a>).</p>
+<h3 id="4-padding-waste-arithmetic-on-zeros">4. Padding waste: arithmetic on zeros<a class="headerlink" href="#4-padding-waste-arithmetic-on-zeros" title="Permanent link">¶</a></h3>
+<p>A TPU array is stored in tiles, and the MXU is a <span class="arithmatex">\(128 \times 128\)</span> or <span class="arithmatex">\(256 \times 256\)</span> systolic array depending on generation. A dimension that is not a multiple of the tile is padded up to it in memory, and a matmul over it spends MXU cycles on the padding. In a trace the op takes longer than its roofline estimate from the logical shape, and the op's layout in the details panel shows the tile (<a href="../ch10-profiling-xprof/">chapter 10</a> reads <code>T(8,128)</code> there).</p>
+<ul>
+<li><strong>Align model dimensions.</strong> The TorchTitan guide's rule is a hidden dim that is a multiple of the MXU tile, with 256 a safe multiple across generations. Vocabulary, head and intermediate dims follow the same rule. The <a href="https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/developers_guide/optimization_best_practices/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">vLLM-TorchTPU optimization best practices</a>, which number their rules P-n (performance) and PR-n (pull request discipline), add where to pay for alignment in a serving stack: once at weight-loading time, not per call (rule P-14).</li>
+<li><strong>Do not pad the batch you train on.</strong> In the TorchTitan FLUX.1 log, the Splash attention stage used sequence packing with segment ids "so that no MXU cycles go to padding". Bucketed inputs pay padding up to the bucket bound; <a href="../../part1/ch07-dynamic-shapes/">chapter 7</a> measures that waste and trades it against the number of compiled shapes.</li>
+<li><strong>Respect kernel tiles.</strong> The fused cross-entropy requires the flattened token count (<code>batch × seq</code>) to be a multiple of <code>loss_b_block_size</code> (default 1024); otherwise it silently falls back to XLA. Keep the token count divisible by 1024, and check that the memory you expected to save was saved.</li>
+</ul>
+<h3 id="5-hidden-copies-data-moved-that-the-math-did-not-need">5. Hidden copies: data moved that the math did not need<a class="headerlink" href="#5-hidden-copies-data-moved-that-the-math-did-not-need" title="Permanent link">¶</a></h3>
+<p>On TorchTPU, views are not free and copies often are, the inversion of CUDA habits that <a href="../../part1/ch05-memory-model/">chapter 5</a> works through. A permute followed by a reshape that the tiled layout cannot express becomes a relayout, a real HBM-to-HBM copy, and it often appears only in backward, where autograd has to put a gradient back into a layout the forward pass only viewed. In a trace these are <code>copy</code> ops whose source line points at a reshape, a rearrange or a permute, frequently inside the backward pass.</p>
+<p>The FLUX case study's Milestone 1 is the cleanest example, and the animation follows it on a buffer small enough to label every cell. The reference splits a fused QKV projection with <code>einops.rearrange(qkv, "B L (K H D) -&gt; K B L H D")</code>, which moves the Q/K/V axis to the front. In forward that is a strided view. In backward, the gradients of Q, K and V are stacked along that front axis, so they land Q/K/V-major, and turning them back into the projection's token-major layout needs a full copy (the FLUX example's traces name it <code>tt_jit_copy__as_strided_inverse</code>). The fix keeps the size-3 axis next to <code>(H, D)</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="w"> </span>def split_qkv(self, qkv):
+<span class="w"> </span>    b, l, _ = qkv.shape
+<span class="gd">-    return qkv.view(b, l, 3, self.heads, self.head_dim).permute(2, 0, 1, 3, 4).unbind(0)</span>
+<span class="gi">+    return torch.unbind(qkv.view(b, l, 3, self.heads, self.head_dim), dim=2)</span>
+</code></pre></div>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch11/qkv-copy.gif" data-desc-position="bottom"><img alt="An animation in nine frames on a toy fused projection with B=1, L=2, H=1, D=2: 12 elements, drawn as six cells, each one head of one token (D = 2 elements). A strip of eight numbered steps at the top left is grouped as Forward (1), Naive (2 to 4), Optimized (5 and 6) and Cost (7 and 8), with the frame title to its right and a code box below; one or two lines of text sit above a legend that reads Where it belongs (green tint), Out of place (orange tint), A copy (orange) and Changed this step (a dark ring). Frame 1, One fused projection buffer: code qkv = self.qkv(x)  # (B, L, 3*H*D); one row of cells, qkv in memory, token-major: Q t0, K t0, V t0, Q t1, K t1, V t1. Frame 2, Forward: Q is a strided view: code q, k, v = torch.unbind(qkv.view(B, L, 3, H, D), dim=2); the Q t0 and Q t1 cells are ringed: q is read with a stride, k and v likewise; naive and optimized return the same views and no byte moves in the forward pass. Frame 3, Naive backward: stack(dim=0): code q, k, v = qkv.view(B, L, 3, H, D).permute(2, 0, 1, 3, 4).unbind(0); the top row becomes the layout the gradient must end in, and a second row appears in one ring, new buffer (3, B, L, H, D), all dQ, then all dK, then all dV: dQ t0, dQ t1, dK t0, dK t1, dV t0, dV t1; unbind(0) backward is stack(dim=0): one new gradient buffer, written once in both versions. Frame 4, Naive backward: permute back: each cell of the stacked buffer is compared with the cell above it; dQ t0 and dV t1 are green, the four in between orange and ringed: permute back changes strides only; 4 of the 6 cells, 8 of the 12 elements, sit out of place. Frame 5, Naive backward: the view back copies: code grad.view(B, L, 3*H*D)  # not viewable: reshape copies; a third row in one ring, marked with an orange copy tag, second buffer, token-major, all six cells green: dQ t0, dK t0, dV t0, dQ t1, dK t1, dV t1; a full-size copy, every block, every step: aten::clone on a CPU, tt_jit_copy__as_strided_inverse in XProf. Frame 6, Optimized backward: stack(dim=2): code q, k, v = torch.unbind(qkv.view(B, L, 3, H, D), dim=2); the second row, in one ring, is the new buffer (B, L, 3, H, D), token 0's dQ, dK, dV, then token 1's, all six green: unbind(dim=2) backward is stack(dim=2), and the gradients land token-major, each where it belongs. Frame 7, Optimized backward: the view back is free: code grad.view(B, L, 3*H*D)  # same bytes, new shape; the row, ringed, is the one gradient buffer, now read as (B, L, 3*H*D): no second buffer, no copy op, same values and gradients, only the memory traffic changed. Frame 8, Side by side, per block per step: a white card with an orange bar, Naive: two full-size writes, stack to (3, B, L, H, D) and copy to (B, L, 3*H*D); a white card with a green bar, Optimized: one full-size write, stack to (B, L, 3, H, D), no copy: the view back is free; the copy grows with B, L and the number of blocks and is never needed. Frame 9, Measured, a table of naive against optimized: layout copies per step on a CPU with 2 blocks, 2 against 0; copied per step, 1536 KiB against 0 KiB; FLUX block on one v6e, eager, 178.61 ms against 178.30 ms; compiled, 159.33 ms against 159.08 ms; CPU rows from compare.py, FLUX rows the DoubleStreamBlock with this change alone; small, because attention dominates that step, free, because the math is unchanged." src="../../../assets/ch11/qkv-copy.gif"></a></p>
+<p><em>Watch the colours of the stacked gradient. Both versions write it once; in the naive one 4 of the 6 cells (8 of the 12 elements) land out of place (orange), and putting them back is a second, full-size write.</em></p>
+<p>The step-time effect in the FLUX block is small (178.61 to 178.30 ms eager) because attention dominates a 32K-token step, but the change is free and grows with the number of blocks. The same family of rewrites ended the TorchTitan FLUX.1 log: splitting a fused projection into two separate linear layers so its output no longer had to be sliced apart, simplifying the rotary embedding to elementwise math, and unpacking Q, K and V with a view instead of a transpose. "None of them changes what the model computes; each removes copies and lets XLA fuse more of the graph."</p>
+<p>Other sources of hidden copies, all from the TorchTPU memory and execution model documentation:</p>
+<ul>
+<li><strong>Partial writes into large buffers.</strong> An in-place write is functionalized into a new buffer, and TorchTPU donates the old one when it can prove it dead. When it cannot, the update copies the whole base storage, not just the slice written. Prefer many small tensors to slices of one large one, and overwrite contiguous tensors whole.</li>
+<li><strong>Views passed into compiled functions</strong> (section 2): a temporary eager copy per call.</li>
+<li><strong>Retained intermediates under DeferAndFuse.</strong> At each materialization point every live tensor is materialized, so a tensor kept for logging becomes a forced output. Delete intermediates early.</li>
+<li><strong>Framework copies.</strong> In the TorchTitan FLUX.1 log the largest single stage was a copy problem at framework level: FSDP2 copied parameter shards into a flat staging buffer before each all-gather and back out afterwards, and SimpleFSDP, which all-gathers each parameter directly, removed both copies.</li>
+</ul>
+<p>What not to remove: <code>.clone()</code> and <code>.contiguous()</code> are often free on TorchTPU because of copy-on-write. Remove the copies the trace shows, not the ones the code seems to make.</p>
+<h3 id="6-exposed-collectives-compute-waits-for-communication">6. Exposed collectives: compute waits for communication<a class="headerlink" href="#6-exposed-collectives-compute-waits-for-communication" title="Permanent link">¶</a></h3>
+<p>A collective (<code>all-gather</code>, <code>reduce-scatter</code>, <code>all-reduce</code>, possibly inside a fusion's <code>calls=</code>) with compute idle around it, or one that takes longer than its estimate from bytes and ICI bandwidth, is communication that is not hidden. The fixes belong to <a href="../../part4/ch13-sharding-collectives/">chapter 13</a> and <a href="../../part4/ch14-fsdp-torchtitan/">chapter 14</a>; the playbook's part is to know which lever they pull and what they risk.</p>
+<ul>
+<li><strong>Put the collectives where the compiler can see them.</strong> FSDP2 issues its collectives from module hooks, outside any traced region. SimpleFSDP expresses sharding as a DTensor parametrization, so the all-gather is a <code>redistribute</code> in forward and the reduce-scatter is its backward, both ordinary nodes in the compiled graph, which XLA can schedule against the matmuls. The guide says FSDP with per-block compile is "meaningfully faster" than FSDP alone.</li>
+<li><strong>Keep the reduction precision.</strong> Use <code>MixedPrecisionPolicy(param_dtype=torch.bfloat16, reduce_dtype=torch.float32)</code>. The guide is explicit that dropping <code>reduce_dtype</code> to bf16 to save bandwidth is a model-quality regression, not a performance lever.</li>
+<li><strong>Scheduling flags.</strong> The TorchTitan recipes carry libtpu flag bundles, such as the latency-hiding scheduler, SparseCore collective offload and hierarchical reduce-scatter. The integration post's warning applies to every flag: a pure scheduling flag leaves the loss bit-identical, but a flag that changes fusion or reduction order, hierarchical reduce-scatter among them, shifts rounding, so check the step-1 loss and gradient norm after every flag sweep.</li>
+</ul>
+<h3 id="7-poor-mxu-utilization-busy-but-slow">7. Poor MXU utilization: busy, but slow<a class="headerlink" href="#7-poor-mxu-utilization-busy-but-slow" title="Permanent link">¶</a></h3>
+<p>The device is busy and the top matmul is well below its roofline estimate. Work through the causes in order of cost:</p>
+<ul>
+<li><strong>Precision passes.</strong> A float32 matmul under <code>"high"</code> or <code>"highest"</code> precision takes 3 or 6 bf16 MXU passes (<a href="../../part1/ch06-numerical-precision/">chapter 6</a>). Run compute in bf16 (an FSDP mixed-precision policy, or <code>torch.autocast</code> without FSDP), keep norms in float32, and scope higher precision to the layers that need it. The guide's code-level warning: if you cast to bf16 by hand, a bf16 input against a float32 norm weight can raise a dtype mismatch, so compute the norm in float32 and cast back.</li>
+<li><strong>Too little work per matmul.</strong> A small batch or narrow dim keeps intensity low (<a href="../../part1/ch02-rooflines/">chapter 2</a>). Batch and dim (section 1) are the levers; the fused cross-entropy frees the memory to raise the batch.</li>
+<li><strong>Kernel tiles.</strong> Splash attention and the fused cross-entropy are Pallas kernels whose performance depends on block sizes, and the guide says the defaults are "a starting point, not an optimum". The FLUX case study is concrete: with the default 512-token blocks, Splash was about 10% slower than standard SDPA under compilation, and float32 inputs slower still; with 2048-token blocks in bf16 it took the compiled block from 153.60 to 122.51 ms. Tiles are bounded by the scoped VMEM limit, which on v6e the guide sets with <code>LIBTPU_INIT_ARGS="--xla_tpu_scoped_vmem_limit_kib=65536"</code> (64 MiB, the value TorchTitan's Trillium recipes converged on). The value is generation-specific; check that it is accepted at start-up, and expect tiles tuned on one generation not to carry over to another.</li>
+</ul>
+<p>When a top op is already near its bound and still dominates, no setting will help. Fewer FLOPs or fewer bytes by design is the remaining move, which means a fused or custom kernel: <a href="../ch12-pallas-kernels/">chapter 12</a>.</p>
+<h3 id="memory-pressure">Memory pressure<a class="headerlink" href="#memory-pressure" title="Permanent link">¶</a></h3>
+<p>HBM exhaustion is not a step-time signature, but it limits every lever above, since a bigger batch or a larger tile needs memory. The guide's memory levers are the fused cross-entropy (the logits are never materialized), SimpleFSDP <code>fully_shard</code> across chips, activation checkpointing or GraphTrainer's memory policy, and, for very large models, scan over layers or the graph splitter with CPU offload. It calls offload "a memory lever, not a speed lever": after enabling it, look in the profile for exposed host-to-device and device-to-host waits, because transfers that are not hidden behind compute cost step time for the memory they free.</p>
+<h2 id="the-order-to-try-fixes-in">The order to try fixes in<a class="headerlink" href="#the-order-to-try-fixes-in" title="Permanent link">¶</a></h2>
+<p>The TorchTitan integration post states the principle: "The order matters, because each step changes what the next one measures." A fix earlier in the order changes the trace that every later decision is read from. From that, and from what each fix risks, the order this book recommends is:</p>
+<ol>
+<li><strong>Make the measurement valid.</strong> Warm-up outside the timed steps, the profiler off while timing, a TorchTPU build with optimizations on (the guide warns that a fastbuild wheel can have dramatically slower eager dispatch and "will silently ruin every measurement"). Nothing below is worth doing on a measurement you cannot trust.</li>
+<li><strong>Remove host syncs and recompiles.</strong> They put idle time into every step, and idle time hides everything else: an op ranking taken from a trace that is a third idle points at the wrong thing (chapter 10). Both fixes are usually parity-neutral.</li>
+<li><strong>Compile, per block, with <code>dynamic=False</code>.</strong> The guide's step zero. It changes the trace more than any other change: elementwise chains fuse, many copies fold into fusions, and the top-ops list you would have optimized against no longer exists. Optimizing an eager trace and then compiling wastes the first round of work.</li>
+<li><strong>Remove copies and fix layouts.</strong> Zero-copy views, compact math, aligned dims. Cheap, local, and parity-neutral by construction, so each is easy to verify.</li>
+<li><strong>Size the work: batch and dim.</strong> The largest lever at small scale, but it changes the training configuration; agree it with the model's owner and check convergence, not just parity.</li>
+<li><strong>Kernels and precision for the top op.</strong> Fused cross-entropy, Splash attention, tile sizes within the VMEM budget, matmul precision. Each needs a tolerance-based parity check and a sweep.</li>
+<li><strong>Collectives, sharding and flags.</strong> Part IV. Flags that change reduction order need a loss-curve comparison, not only a step-1 check.</li>
+<li><strong>A custom kernel last.</strong> Only for an op that is near its bound and still dominates, and only after the compiler's version has been shown to be the limit (chapter 12).</li>
+</ol>
+<p>Two principles sit behind the order. Earlier fixes are the ones that change what later ones measure, so they go first. And within that constraint, cheaper-to-validate fixes go first: a change that cannot alter the math (a view, a read every N steps) needs a parity check that passes bit for bit; a change that alters rounding (a kernel, a flag, a precision) needs a tolerance and sometimes a loss curve.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch11/fix-order.png" data-desc-position="bottom"><img alt="A table of eight numbered rows whose three parity columns join the row column directly. Above the columns an arrow points right, labelled Costlier to validate. The left column head reads Fix, in the order to try; the column heads read Bit-identical, Tolerance and Loss curve. Row 1, Make the measurement valid: the three parity cells are merged into one muted cell, No model change to compare. Each other row has one dot in the column of the check it needs: 2 Remove host syncs, recompiles, Bit-identical; 3 Compile per block, dynamic=False, Tolerance; 4 Remove copies, fix layouts, Bit-identical; 5 Size the work: batch and dim, Loss curve; 6 Kernels, precision for the top op, Tolerance; 7 Collectives, sharding, flags, Loss curve; 8 A custom kernel last, Tolerance." src="../../../assets/ch11/fix-order.png"></a></p>
+<p><em>Each dot is the check the fix normally needs. The order is set first by what each fix changes in the trace and only then by the cost of its check, so the dots do not run in a diagonal: compile is third because it changes the trace most, and a custom kernel is last because only an op still near its bound and on top deserves one.</em></p>
+<p>Real logs do not always follow this order, and the FLUX.1 log below applied compile fourth. That does not make it wrong, but it changes the attribution: a stage applied late is measured against a step that earlier stages already shortened.</p>
+<h2 id="measuring-one-change-at-a-time">Measuring one change at a time<a class="headerlink" href="#measuring-one-change-at-a-time" title="Permanent link">¶</a></h2>
+<p>A speedup is a claim with three parts, and each part has a check.</p>
+<p><strong>The change did not change the answer.</strong> Run the baseline and the change from the same weights on the same batches and compare. The integration post's rule for flags generalizes to every change: bit-identical means the change is free; a small difference means a rounding-order change, which is safe only after a loss-curve comparison against the baseline says so. For a rewrite that is meant to be exact (a view instead of a permute, the compact rotary embedding) anything but bit-identical in float32 on the same device is a bug. For a change that compiles, fuses or switches kernels, use the dtype's tolerances (<a href="../../part1/ch06-numerical-precision/">chapter 6</a>) and compare gradients as well as outputs. The vLLM-TorchTPU rules add the operational habit: revert fast on a numeric issue and find the root cause offline (rule PR-2).</p>
+<p><strong>The step got faster, measured the same way.</strong> Use one timing method for every rung. The FLUX case study's is a good default: 3 warm-up steps, then 10 timed steps dispatched back to back with one <code>torch.accelerator.synchronize()</code> after the last, mean step time as total time over steps, profiler disabled. Change one thing per measurement; if two changes go in together, you cannot say which one helped, or whether one of them hurt.</p>
+<p><strong>The trace changed the way the mechanism predicts.</strong> The vLLM-TorchTPU rules call XProf traces the unit of evidence: an end-to-end number alone proves nothing, and a claim needs the trace plus a mechanism explanation of where the gain came from (rule P-1). Concretely: the targeted signature is gone or smaller (no gap after the host read, no <code>copy</code> op at that source line, the collective now overlapped), and the time removed is about what that signature took. A speedup that the mechanism does not predict needs explaining before it is believed; the same rules note that in parallelism comparisons such a win is usually a batch-size artifact (rule P-4).</p>
+<p>Keep a log with one row per change. The columns that make it useful later are: the change, the signature it targeted, parity (bit-identical, within tolerance, or loss-curve checked), step time before and after with the method, whether the signature is gone in the new trace, and the versions and machine. <a href="../../part6/ch24-performance-evidence/">Chapter 24</a> turns logs like this into numbers you can defend.</p>
+<h2 id="a-worked-optimization-log-flux1-on-torchtitan">A worked optimization log: FLUX.1 on TorchTitan<a class="headerlink" href="#a-worked-optimization-log-flux1-on-torchtitan" title="Permanent link">¶</a></h2>
+<p>The TorchTitan integration post reports one model taken through the playbook stage by stage: FLUX.1, a 12-billion-parameter diffusion transformer, trained at <span class="arithmatex">\(1024 \times 1024\)</span> on a TPU v6e-8 with FSDP in bf16 and a batch of three samples. <a href="../../part2/ch09-porting-models/">Chapter 9</a> analyzed the smaller FLUX case study (one DoubleStreamBlock on one chip) as a port; this log is the full model under the full playbook, and its stages map onto this chapter's signatures.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: right;">Step time</th>
+<th style="text-align: right;">Quoted gain</th>
+<th style="text-align: right;">Seconds removed</th>
+<th style="text-align: left;">Signature it removed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Eager, FSDP2, full activation checkpointing</td>
+<td style="text-align: right;">11.49 s</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: left;">(baseline)</td>
+</tr>
+<tr>
+<td style="text-align: left;">+ DeferAndFuse eager mode</td>
+<td style="text-align: right;">9.95 s</td>
+<td style="text-align: right;">15.5%</td>
+<td style="text-align: right;">1.54</td>
+<td style="text-align: left;">Host-bound: 28% fewer HLO module invocations</td>
+</tr>
+<tr>
+<td style="text-align: left;">+ SimpleFSDP instead of FSDP2</td>
+<td style="text-align: right;">6.52 s</td>
+<td style="text-align: right;">52.6%</td>
+<td style="text-align: right;">3.43</td>
+<td style="text-align: left;">Hidden copies: FSDP2's staging-buffer copies around each all-gather</td>
+</tr>
+<tr>
+<td style="text-align: left;">+ Splash attention, sequence packing, segment ids</td>
+<td style="text-align: right;">5.55 s</td>
+<td style="text-align: right;">17.5%</td>
+<td style="text-align: right;">0.97</td>
+<td style="text-align: left;">Memory-bound attention and padding</td>
+</tr>
+<tr>
+<td style="text-align: left;">+ per-block <code>torch.compile</code></td>
+<td style="text-align: right;">3.02 s</td>
+<td style="text-align: right;">83.8%</td>
+<td style="text-align: right;">2.53</td>
+<td style="text-align: left;">Host-bound and memory-bound: large sub-graphs, control flow out of Python</td>
+</tr>
+<tr>
+<td style="text-align: left;">+ three local rewrites</td>
+<td style="text-align: right;">2.78 s</td>
+<td style="text-align: right;">8.6%</td>
+<td style="text-align: right;">0.24</td>
+<td style="text-align: left;">Hidden copies: split projection, elementwise RoPE, view instead of transpose</td>
+</tr>
+</tbody>
+</table>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch11/flux-titan-ladder.png" data-desc-position="bottom"><img alt="Two bar charts, one above the other, for the FLUX.1 12B training step with TorchTitan on a TPU v6e-8. Upper panel, Step time after each stage, applied in order, a horizontal waterfall on an axis titled Step time, s: TPU v6e-8, from 0 to 14: Eager, FSDP2, full AC 11.49 in gray; + DeferAndFuse 9.95; + SimpleFSDP 6.52; + Splash, packing 5.55; + per-block compile 3.02; + 3 local rewrites 2.78 in green; the middle bars are blue and a dashed orange block beyond each bar is the time that stage removed (legend: Time removed); SimpleFSDP's block is the largest, compile's next. Lower panel, Each stage: share of time removed and quoted gain, %, vertical bars in pairs on an axis from 0 to 120, blue for the share of the 8.71 s removed and light blue for the quoted gain over the previous stage: + DeferAndFuse 17.7 and 15.5; + SimpleFSDP 39.4 and 52.6; + Splash, packing 11.1 and 17.5; + per-block compile 29.0 and 83.8; + 3 local rewrites 2.8 and 8.6." src="../../../assets/ch11/flux-titan-ladder.png"></a></p>
+<p><em>Compare the two bars of each stage in the lower panel. Compile has the largest quoted gain and removed less time than SimpleFSDP; the percentage is taken against a step that three earlier stages had already shortened.</em></p>
+<p>Three readings of this log generalize.</p>
+<p><strong>Percentages against a shrinking base mislead.</strong> The post's percentages are throughput gains over the previous stage (old over new, minus one: <span class="arithmatex">\(11.49 / 9.95 - 1 = 15.5\%\)</span>). Measured against the 11.49 s baseline instead, the same 2.53 s would have been a 28% gain (<span class="arithmatex">\(11.49 / 8.96 - 1\)</span>). To compare stages, use seconds removed: SimpleFSDP is 39% of all the time removed, compile 29%, DeferAndFuse 18%, Splash 11%, the rewrites 3%.</p>
+<p><strong>The order sets the attribution.</strong> Compile came fourth here, after DeferAndFuse. The guide expects DeferAndFuse to add little on a model that is already compiled per block, because the compiled path already fuses the compute; applied before compile, it was worth 1.54 s. Had compile gone first, some of DeferAndFuse's 1.54 s would probably have shown up as compile's. The post does not report other orders, so the log cannot say what each lever is worth on its own; <a href="../../part2/ch09-porting-models/">chapter 9</a> found the FLUX block's levers close to additive, which is the only evidence here that the order does not change the end point much.</p>
+<p><strong>The last stage is small and still worth taking.</strong> The three rewrites removed 0.24 s, 8.6% of a 3.02 s step, with no change to what the model computes. They came last because only a compiled, fused trace shows which copies are left: before compile, the step's copies would have been mixed with the eager ops around them. The final 2.78 s is 4.1 times faster than the start and, per the post, about 99% of the throughput of the JAX-based MaxDiffusion on the same hardware.</p>
+<h2 id="a-worked-example-on-a-laptop">A worked example on a laptop<a class="headerlink" href="#a-worked-example-on-a-laptop" title="Permanent link">¶</a></h2>
+<p><code>code/ch11_optimize/</code> holds a small model in two versions. <code>naive.py</code> is a correct pre-norm transformer block (RMSNorm, fused QKV projection, rotary embedding, SDPA, GELU MLP) with three habits from the FLUX reference code: the permute-based QKV split, the <span class="arithmatex">\(2 \times 2\)</span>-matrix rotary embedding, and a training loop that reads the loss with <code>.item()</code> every step. <code>optimized.py</code> subclasses it, so both share parameters and load the same <code>state_dict</code>, and puts each fix behind its own switch. <code>compare.py</code> walks the ladder in this chapter's order, one change per rung. For each rung it first checks parity (same weights, same batches, loss curve and final weights against the baseline's), then times the step, then counts with <code>torch.profiler</code> on the CPU: aten ops dispatched, layout copies (<code>aten::clone</code> called by a reshape or <code>.contiguous()</code>) and the bytes they write, host reads of the loss, and compiles (a counting backend). Real output from a laptop, two blocks, hidden 256, two heads of 128, abridged (two explanatory notes and the precision line are cut):</p>
+<div class="highlight"><pre><span></span><code>$ python code/ch11_optimize/compare.py --cpu-smoke
+== chapter 11 ladder on the CPU: depth 2, hidden 256, heads 2 x 128, batch 2, seq 128, 10 steps
+
+rung             change                             parity    step ms  vs base  aten ops  copies  copy KiB  reads  compiles  RoPE KiB
+baseline         naive, eager, .item() every step   ok           5.88    1.00x       989     2.0      1536    1.0         -       128
+sync every 10    read the loss every 10 steps       ok           5.91    1.00x       989     2.0      1536    0.1         -       128
+compile          torch.compile(dynamic=False)       ok           5.91    0.99x       989     2.0      1536    0.1         1       128
+zero-copy QKV    view + unbind(dim=2)               ok           5.94    0.99x       973     0.0         0    0.1         1       128
+compact RoPE     [cos, sin] elementwise rotation    ok           5.46    1.08x      1022     0.0         0    0.1         1        64
+
+== checks
+   [ok] every rung matches the baseline's loss curve and final weights (float32 assert_close)
+        largest difference from the baseline: 0.00e+00
+   [ok] host reads per step fall from 1.0 to 0.1 after 'sync every 10'
+   [ok] each compiled rung compiled exactly once over all its steps (no recompiles)
+   [ok] zero-copy QKV removes copies: 2.0 -&gt; 0.0 per step (1536 -&gt; 0 KiB)
+   [ok] compact RoPE halves the rotary table: 128 -&gt; 64 KiB
+   [ok] compact RoPE adds no copies
+   [note] eager aten ops per step: 973 -&gt; 1022; the elementwise rotation pays off when it is compiled and fused, not in eager op counts
+   [ok] every Linear dimension is a multiple of 128
+
+cpu-smoke: OK
+</code></pre></div>
+<p>Read it the way the chapter reads any log.</p>
+<p><strong>Parity first.</strong> Every rung reproduces the baseline's ten losses and final weights exactly, a difference of 0.0. That is what these changes should do: none of them alters the arithmetic. On a TPU the compiled rungs are compared at bf16 tolerances, because a compiled program may round in a different order from eager.</p>
+<p><strong>The step times are not the result.</strong> On a CPU the first four rungs take the same 6 ms within noise, and only the compact rotary embedding moves the time, by about 8%. There is no dispatch gap for compile to close, no tiled layout for the permute to fight, and the counting backend runs the captured graph as is. The counts carry over: one host read per step becomes one per ten, the compiled rungs compile once, and the layout copy, one per block per step at 768 KiB each (the full <span class="arithmatex">\(2 \times 128 \times 768\)</span> float32 projection gradient), disappears. On a TPU each of those is a signature you would confirm gone in XProf: the gap after each step, the compile on the host rows, the <code>copy</code> op in backward.</p>
+<p><strong>A count is not a speedup.</strong> The compact rotary embedding dispatches 49 more eager ops per step than the matrix version, because it multiplies <code>cos</code> and <code>sin</code> into each half of the input separately and stacks the results. On a TPU the count stops mattering once the block is compiled, because the elementwise rotation fuses with the surrounding ops; the FLUX case study measured its 3.4% only in the compiled block. Its 8% on the CPU transfers no better than its op count. The table halving is a real, device-independent saving; the rest needs a TPU measurement. This is why the playbook measures on the target, in the mode you deploy.</p>
+<p>On a TPU, <code>python code/ch11_optimize/compare.py</code> runs the same ladder in bf16 at hidden 1024, eight heads, sequence 1024, timing each rung the FLUX way, and <code>--profile-dir /tmp/ch11_traces</code> adds one short XProf trace per rung so you can open the before and after side by side.</p>
+<h2 id="failure-modes">Failure modes<a class="headerlink" href="#failure-modes" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Symptom</th>
+<th style="text-align: left;">Cause</th>
+<th style="text-align: left;">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">A big speedup on the top op, almost no change in step time</td>
+<td style="text-align: left;">The step was idle-bound; the top-ops list cannot see idle time</td>
+<td style="text-align: left;">Read idle time first (chapter 10); fix host syncs and dispatch before ops</td>
+</tr>
+<tr>
+<td style="text-align: left;">Work spent tuning ops that disappear after compiling</td>
+<td style="text-align: left;">Optimizing an eager trace</td>
+<td style="text-align: left;">Compile first, then read the compiled trace</td>
+</tr>
+<tr>
+<td style="text-align: left;">A speedup that vanishes on re-measurement</td>
+<td style="text-align: left;">Different timing methods, profiler on during timing, warm-up inside the timed steps</td>
+<td style="text-align: left;">One method for every rung: warm-up, back-to-back steps, one synchronize, profiler off</td>
+</tr>
+<tr>
+<td style="text-align: left;">Every measurement slower than expected, eager especially</td>
+<td style="text-align: left;">A fastbuild TorchTPU wheel</td>
+<td style="text-align: left;">Build with optimizations on (<code>-c opt</code> for Bazel), as the guide warns</td>
+</tr>
+<tr>
+<td style="text-align: left;">A "free" change moves the loss in the last digits</td>
+<td style="text-align: left;">It changes rounding order (a flag, a fusion, a kernel)</td>
+<td style="text-align: left;">Treat it as a numeric change: tolerance check, then a loss-curve comparison</td>
+</tr>
+<tr>
+<td style="text-align: left;">An exact rewrite changes the loss at all in float32</td>
+<td style="text-align: left;">A bug in the rewrite</td>
+<td style="text-align: left;">Revert, compare layer by layer; exact rewrites must be bit-identical</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>reduce_dtype</code> dropped to bf16 for speed</td>
+<td style="text-align: left;">Bandwidth traded for accuracy</td>
+<td style="text-align: left;">A quality regression, not a lever; keep float32 reductions</td>
+</tr>
+<tr>
+<td style="text-align: left;">The fused cross-entropy saves no memory</td>
+<td style="text-align: left;">Token count not a multiple of <code>loss_b_block_size</code>: silent fallback to XLA</td>
+<td style="text-align: left;">Keep <code>batch × seq</code> divisible by 1024</td>
+</tr>
+<tr>
+<td style="text-align: left;">Splash attention slower than SDPA</td>
+<td style="text-align: left;">Default 512-token blocks, short sequence, or float32 inputs</td>
+<td style="text-align: left;">Sweep block sizes in bf16 at your sequence length; at short sequence, keep SDPA</td>
+</tr>
+<tr>
+<td style="text-align: left;">Kernels cannot use larger tiles, or start-up rejects the VMEM limit</td>
+<td style="text-align: left;">Scoped VMEM limit too low, or too high for the generation</td>
+<td style="text-align: left;">Set <code>--xla_tpu_scoped_vmem_limit_kib</code> per generation (65536 on v6e per the guide) and check it is accepted</td>
+</tr>
+<tr>
+<td style="text-align: left;">A fusion crash under DeferAndFuse</td>
+<td style="text-align: left;">Some op patterns do not lower under fusion (unaligned dynamic-update-slice)</td>
+<td style="text-align: left;">Disable DeferAndFuse for that model; compile or run plain eager</td>
+</tr>
+<tr>
+<td style="text-align: left;">CPU offload makes the step slower</td>
+<td style="text-align: left;">Transfers not hidden behind compute</td>
+<td style="text-align: left;">Look for exposed host-device waits in the trace; prefetch, or do not offload</td>
+</tr>
+<tr>
+<td style="text-align: left;">A parallelism change wins by more than its mechanism predicts</td>
+<td style="text-align: left;">Different global batch between the runs</td>
+<td style="text-align: left;">Compare at matched global token budget (vLLM-TorchTPU rule P-4)</td>
+</tr>
+<tr>
+<td style="text-align: left;">The device fails to initialize after a crash</td>
+<td style="text-align: left;">Stale libtpu lock</td>
+<td style="text-align: left;"><code>rm -f /tmp/libtpu_lockfile</code>, per the guide's operational notes</td>
+</tr>
+</tbody>
+</table>
+<h2 id="verifying-the-result">Verifying the result<a class="headerlink" href="#verifying-the-result" title="Permanent link">¶</a></h2>
+<p>An optimization worked when three things hold at once, and the companion code checks all three on a CPU:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>code/ch11_optimize/compare.py<span class="w"> </span>--cpu-smoke<span class="w">     </span><span class="c1"># ends "cpu-smoke: OK"</span>
+pytest<span class="w"> </span>tests/ch11<span class="w"> </span>-q
+</code></pre></div>
+<ol>
+<li><strong>Parity holds.</strong> From the same weights and batches, the changed run's loss curve and final weights match the baseline's: bit-identical for changes that cannot alter the math (views, read frequency, compact rewrites), within the dtype's tolerance for changes that recompile, fuse or switch kernels, and confirmed by a loss-curve comparison for changes that alter reduction order. A faster step with a different answer is a regression.</li>
+<li><strong>The step time fell, measured the same way.</strong> Before and after are timed with one method (warm-up, back-to-back timed steps, one synchronize, profiler off) on the same machine, versions and batch. Report both numbers and the seconds removed, not only a percentage.</li>
+<li><strong>The targeted signature is gone from the trace.</strong> Capture the after trace with the same settings as the before trace (chapter 10). The thing you targeted (the gap after the host read, the per-step compile, the <code>copy</code> op at that source line, the exposed collective) is gone or smaller, the time removed is about what it took, and the next top item has moved. If the trace looks the same, the change did not touch the bottleneck, whatever the stopwatch says.</li>
+</ol>
+<h2 id="worked-problems">Worked problems<a class="headerlink" href="#worked-problems" title="Permanent link">¶</a></h2>
+<p><strong>Problem 1.</strong> For each trace, name the signature and the first fix to try. (a) Each step ends with a host range <code>aten::_local_scalar_dense</code> and a device gap of the same length. (b) Eager mode, hundreds of XLA ops per step each lasting a few microseconds, with small gaps between all of them. (c) A compiled step; in backward, a <code>copy</code> op whose source line is an <code>einops.rearrange</code>. (d) A compiled step where a <code>[4096, 1000] @ [1000, 4096]</code> matmul takes noticeably longer than its roofline estimate.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(a) Host-bound by a host read: <code>aten::_local_scalar_dense</code> is what <code>.item()</code> (or a Python <code>if</code> on a tensor) dispatches. Read the value every N steps or keep the decision on the device with <code>torch.where</code>. (b) Dispatch-bound: ops shorter than the roughly 50 µs enqueue cost, so microbubbles. Compile per block with <code>backend="tpu", dynamic=False</code>; DeferAndFuse if the code cannot be compiled. (c) A hidden copy from moving an axis before a split: replace it with a view that keeps the split axis next to the inner dims (<code>torch.unbind(qkv.view(b, l, 3, h, d), dim=2)</code>), then check the copy is gone in the next trace. (d) Padding: 1000 is not a multiple of 128, so the contraction dimension is padded in its tiles (<a href="../../part1/ch05-memory-model/">chapter 5</a>) and the MXU works on that padding. Align the dimension (to 1024, or a multiple of 256); if it is a model dimension, that is a configuration change to agree with the model's owner.</p>
+</details>
+<p><strong>Problem 2.</strong> Using the FLUX.1 TorchTitan log, a colleague concludes that per-block compile (83.8%) was worth more than twice as much as SimpleFSDP (52.6%). Evaluate the claim with the step times, and say what the log cannot tell you.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The percentages are throughput gains against the previous stage, and compile's base was already shorter. In seconds: SimpleFSDP removed <span class="arithmatex">\(9.95 - 6.52 = 3.43\)</span> s, compile removed <span class="arithmatex">\(5.55 - 3.02 = 2.53\)</span> s. SimpleFSDP removed more time, 39% of the 8.71 s removed overall against compile's 29%. Measured against the original 11.49 s, compile's 2.53 s would be a 28% gain (<span class="arithmatex">\(11.49 / 8.96 - 1\)</span>). What the log cannot say is what either is worth alone or in a different order: compile came after DeferAndFuse, which overlaps with it (the guide expects DeferAndFuse to add little on a compiled model), so some of DeferAndFuse's 1.54 s might have been compile's had the order been reversed.</p>
+</details>
+<p><strong>Problem 3.</strong> A team's trace of a long-context training step shows 30% device idle, with an <code>.item()</code> on the host before each gap; attention is the top op at 35% of busy time. They plan to write a Pallas attention kernel first. Propose an order for the work, and say what you expect each trace to show.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>First remove the host read (read the loss every N steps): expect the gaps to vanish and the step to shrink by up to the 30% idle, with attention then a larger share of a shorter step. Then make sure the step is compiled per block with <code>dynamic=False</code> and compiles once: expect fused elementwise chains and a different top-ops list. Then remove any <code>copy</code> ops the compiled trace shows. Only then look at attention: estimate it against its roofline, and try the existing Splash kernel with block sizes swept for this sequence length in bf16 before writing anything (the FLUX case study found default 512-token blocks 10% slower than SDPA under compile, 2048-token blocks 1.25x faster). A custom kernel comes last, for an op near its bound that still dominates. Starting with the kernel would have optimized 35% of the 70% busy time while the 30% idle stayed.</p>
+</details>
+<p><strong>Problem 4.</strong> Three changes, three parity results against the baseline, all in float32 on the same device: (a) the zero-copy QKV split gives a loss differing by <span class="arithmatex">\(3 \times 10^{-4}\)</span> at step 1; (b) enabling a hierarchical reduce-scatter flag gives a step-1 loss differing in the seventh significant digit; (c) reading the loss every 10 steps gives exactly the same losses. Which changes do you keep, and what do you do next for each?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(c) Keep: bit-identical is what a change to read frequency must give. (a) Do not keep: the split is an exact rewrite (the same values in the same order), so any difference means a bug, for example a wrong <code>heads</code>/<code>head_dim</code> order in the view or unbinding the wrong axis. Revert and compare Q, K and V tensors directly, as the tests in <code>tests/ch11</code> do. (b) A small difference is expected from a flag that changes reduction order; per the integration post it is safe only once a loss-curve comparison against the baseline recipe says so. Run that comparison before keeping it, and confirm in the trace that the reduce-scatter's exposed time actually fell.</p>
+</details>
+<p><strong>Problem 5.</strong> In the companion output, the compact rotary embedding raises the eager aten op count from 973 to 1022 per step, yet its CPU step is about 8% faster. One colleague says the op count proves the change is bad for a TPU; another says the CPU timing proves it is good. Evaluate both arguments, and say what evidence on a TPU would settle it.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Neither number settles it. The op count is an artifact of eager dispatch: the elementwise rotation multiplies each input half separately and stacks the results, which is more dispatches in eager mode, and under compile it fuses with the surrounding ops. What does not depend on the device holds: the result is bit-identical, the table is half the size, and no copies were added. The case study measured the change only in the compiled block, 159.08 to 153.60 ms (3.4%), because that is where it pays. Settle it on a TPU with the compiled rung before and after: bit-identical (or tolerance-level) parity, the mean step time with the FLUX timing method, and the trace showing the rotary ops fused, with the reference's stack and reshape ops (the "large copy blocks") gone. The CPU timing is no better evidence: a CPU has neither the TPU's dispatch cost nor its tiled layouts, so its 8% says nothing about the compiled TPU block.</p>
+</details>
+<p><strong>Problem 6.</strong> A run enables TorchTitan's fused linear cross-entropy with batch 6 and sequence length 1000, and HBM usage does not fall. The Memory Profile still shows a large tensor of shape about <code>[6000, vocab]</code>. Diagnose, and propose a configuration that would work.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The kernel requires the flattened token count to be a multiple of <code>loss_b_block_size</code> (default 1024), or it silently falls back to XLA, which materializes the logits. <span class="arithmatex">\(6 \times 1000 = 6000\)</span> is not a multiple of 1024, so the logits are still written to HBM. Choose a batch and sequence with a token count divisible by 1024, for example sequence 1024 with batch 6 (<span class="arithmatex">\(6144 = 6 \times 1024\)</span>) and keep the default block size. Check the result the same way: the <code>[tokens, vocab]</code> tensor is gone from the Memory Profile, and the freed memory can then go to a larger batch.</p>
+</details>
+<h3 id="quick-questions">Quick questions<a class="headerlink" href="#quick-questions" title="Permanent link">¶</a></h3>
+<ol>
+<li>What are the four levers behind the fixes in this chapter, and which one can a roofline say nothing about?</li>
+<li>Why is <code>torch.compile</code> per transformer block, rather than on the whole model, the TorchTitan guide's recommendation? Name two failure modes of whole-model compile on TorchTPU.</li>
+<li>What is the dispatch ceiling, and what three things shrink or remove it?</li>
+<li>Why does the TorchTitan guide tell you to pass <code>dynamic=False</code> explicitly, and what happens when a non-contiguous view is passed into a compiled function?</li>
+<li>Why does the FLUX reference QKV split cost a copy in backward but not in forward, and why does <code>torch.unbind(qkv.view(B, L, 3, H, D), dim=2)</code> avoid it?</li>
+<li>Name three sources of hidden copies other than a permute before a split.</li>
+<li>Why should compile come before removing copies in the order of fixes?</li>
+<li>What does "bit-identical", "a small difference" and "a large difference" each mean for a change you are evaluating?</li>
+<li>Why can a quoted percentage gain mislead when stages are applied in sequence, and what number should you compare instead?</li>
+<li>What three pieces of evidence does this chapter require before a change counts as an optimization?</li>
+</ol>
+<h2 id="key-takeaways">Key takeaways<a class="headerlink" href="#key-takeaways" title="Permanent link">¶</a></h2>
+<ul>
+<li>Every fix pulls one of four levers: fewer, larger programs; fewer bytes; fewer wasted FLOPs; hidden communication. The first is invisible to a roofline and is the most common case on a small or uncompiled model.</li>
+<li>Read the fix from the trace: gaps after host reads or many tiny programs mean host-bound; uniformly slow steps mean recompiles; short elementwise ops mean memory-bound; slow matmuls on unaligned shapes mean padding; unexpected <code>copy</code> ops mean hidden copies; collectives with idle compute mean exposed communication; busy but slow matmuls mean poor MXU use.</li>
+<li>Compile per transformer block with <code>backend="tpu", dynamic=False</code> as step zero; use DeferAndFuse for code that cannot compile or for the eager glue, and GraphTrainer to remove the eager surface entirely. Whole-model compile has known failure modes on TorchTPU.</li>
+<li>On TorchTPU views can cost and copies can be free. Keep split axes next to the inner dims (<code>.view()</code> plus <code>torch.unbind</code>), write compact elementwise math, pass contiguous tensors into compiled functions, and remove only the copies the trace shows.</li>
+<li>Order matters because each fix changes what the next one measures: valid measurement, host syncs and recompiles, compile, copies and layouts, batch and dims, kernels and precision, collectives and flags, custom kernels last.</li>
+<li>Measure one change at a time: parity first (bit-identical for exact rewrites, tolerances or a loss curve otherwise), one timing method throughout, and a new trace showing the targeted signature gone.</li>
+<li>Compare stages by seconds removed, not by percentages against a shrinking base. In the FLUX.1 TorchTitan log (11.49 s to 2.78 s, 4.1x) SimpleFSDP removed the most time, 3.43 s, though compile has the largest quoted percentage.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/torchtitan/experiments/tpu/docs/torch-tpu-optimization-guide.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Guide to optimizing LLMs on TorchTPU</a>: the TorchTitan TPU optimization guide, from per-block compile and DeferAndFuse to fused kernels, SimpleFSDP, GraphTrainer and the dispatch ceiling</li>
+<li><a href="https://developers.googleblog.com/integrating-torchtpu-into-torchtitan-and-optimizing-models-for-tpu/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Integrating TorchTPU into TorchTitan and Optimizing Models for TPU</a>: the TorchTitan playbook and the FLUX.1 optimization log on TPU v6e-8</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/tree/main/torchtitan/experiments/tpu?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTitan TPU recipes</a>: <code>tpu_job_config.py</code> and the Llama 3 <code>config_registry.py</code></li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/case_studies_flux/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">FLUX optimization</a>: the four milestones, their step times and the timing method</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/0.2.0-docs/examples/FLUX_optimization/README.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">FLUX Performance Optimization Tutorial on Google Cloud TPUs</a>: the einops copy in the trace and the rewritten code</li>
+<li><a href="https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/developers_guide/optimization_best_practices/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">vllm-torchtpu Optimization Work Best Practices</a>: the P- and PR- rules for evidence, tradeoffs and matched token budgets</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/torchtpu_execution_model/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU execution model</a>: host reads, microbubbles, views passed into compiled functions, DeferAndFuse</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/torchtpu_memory_model/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU and the TPU memory model</a>: views, relayout copies, functionalization and donation</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/api_reference/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU API Reference</a>: <code>torch.tpu.set_eager_mode</code> and <code>EagerMode.DEFER_AND_FUSE</code></li>
+<li><a href="https://github.com/google-pytorch/torch_tpu?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU repository</a>: <code>_loader.py</code>, which sets <code>dynamic=False</code> when a TPU backend is called without it</li>
+<li><a href="https://dev.to/gde/torchtpu-performance-execution-modes-xprof-and-pallas-kernels-5995?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU Performance: Execution Modes, XProf and Pallas Kernels</a>: views and donation, copy pitfalls, the FLUX milestones and the QKV split</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/ch11_optimize?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Companion code for this chapter</a></li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../ch10-profiling-xprof/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Profiling with XProf">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Profiling with XProf
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ch12-pallas-kernels/" class="md-footer__link md-footer__link--next" aria-label="Next: Custom kernels with Pallas">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Custom kernels with Pallas
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.highlight", "search.suggest", "content.code.copy", "content.tabs.link", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

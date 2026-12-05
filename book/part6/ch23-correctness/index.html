@@ -1,0 +1,6426 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A book on moving PyTorch models to Cloud TPU with TorchTPU, then profiling, optimizing, training and serving them, and checking that the results are correct.">
+      
+      
+      
+        <link rel="canonical" href="https://ainaomotayo.github.io/torchtpu-book/book/part6/ch23-correctness/">
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../ch24-performance-evidence/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Correctness: parity gates and numerical checks - TorchTPU Book</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/book.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#correctness-parity-gates-and-numerical-checks" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="TorchTPU Book" class="md-header__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            TorchTPU Book
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Correctness: parity gates and numerical checks
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to system preference" type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Book
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../cheatsheets/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Cheatsheets
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../code/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Code
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="TorchTPU Book" class="md-nav__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    TorchTPU Book
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Book
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Book
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ch00-how-to-read/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to read this book
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part1/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I Foundations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch01-tpu-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware for PyTorch engineers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch02-rooflines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rooflines and arithmetic intensity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch03-torchtpu-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack and the CUDA translation table
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch04-execution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution model: eager modes, deferred ops, torch.compile
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch05-memory-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory model, storage and views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch06-numerical-precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical precision and the MXU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch07-dynamic-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic shapes and recompilation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part2/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II Run
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch08-capacity-and-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting capacity and installing: VM and GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch09-porting-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting a model, including Hugging Face Transformers and Diffusers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part3/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III Profile and optimize
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III Profile and optimize
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch10-profiling-xprof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling with XProf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch11-optimization-playbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The optimization playbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch12-pallas-kernels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom kernels with Pallas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part4/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV Train at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV Train at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch13-sharding-collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharding, meshes and collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch14-fsdp-torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP and TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch15-rl-with-ray/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reinforcement learning with Ray
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part4/ch16-case-study-training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part5/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part V Serve at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part V Serve at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch17-inference-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference math: prefill, decode, KV cache
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch18-vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch19-sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch20-llm-d-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d 1.0 on GKE: routing, disaggregation, KV management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch21-operating-llm-d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operating llm-d: autoscaling, rollouts, observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch22-case-study-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B inference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VI Trust your results
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VI Trust your results
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness: parity gates and numerical checks
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness: parity gates and numerical checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-correct-means-for-a-tpu-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What "correct" means for a TPU result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-a-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building a reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-tolerances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing tolerances
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choosing tolerances">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#elementwise-checks-start-from-the-dtype" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Elementwise checks: start from the dtype
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contractions-scale-by-the-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contractions: scale by the inputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model-against-reference-logits-loss-gradients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model against reference: logits, loss, gradients
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-bf16-candidate-against-an-fp32-reference-peak-relative-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A bf16 candidate against an fp32 reference: peak-relative error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-companions-parity-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The companion's parity report
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finding-the-first-divergent-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding the first divergent layer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Finding the first divergent layer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#error-accumulates-bugs-can-dilute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error accumulates; bugs can dilute
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bisection-when-captures-are-expensive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bisection when captures are expensive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-op-capture-in-torchtitan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-op capture in TorchTitan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-parity-over-n-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training parity over N steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#serving-parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Serving parity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parity-gates-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity gates in CI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#false-alarms-and-real-bugs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        False alarms and real bugs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch24-performance-evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance you can defend: benchmarks, MFU, SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part7/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VII Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VII Extending the stack
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch25-extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack: ATen lowerings, patch registry, plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch26-agent-workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent-driven workflows with the TPU Agent Suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10">
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/conclusions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conclusions and further reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/production-readiness-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production readiness checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-a-vm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install TorchTPU on a TPU VM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-gke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Porting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-hugging-face-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a Hugging Face model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-custom-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a custom model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4">
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Profiling
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/capture-and-read-an-xprof-trace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capture and read an XProf trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5">
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kernels
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Kernels
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/write-a-pallas-kernel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Pallas kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6">
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/run-torchtitan-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/fsdp-on-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP on TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/ray-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7">
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Serving
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v6e-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v6e
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v7x-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v7x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run vLLM-TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-offline-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline inference with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a parallelism layout for vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantize weights and KV cache in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-speculative-decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speculative decoding in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-multihost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve across several TPU hosts with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-disaggregated-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disaggregate prefill and decode in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-compilation-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keep compiled programs across restarts in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-profiling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-agentic-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve agents with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    llm-d
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/quickstart-gke-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d quickstart on GKE TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_2" id="__nav_3_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Well-lit paths
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Well-lit paths
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/optimized-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimized baseline on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/precise-prefix-cache-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precise prefix-cache routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/p2p-prefix-cache-sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P prefix-cache sharing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/tiered-prefix-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tiered prefix cache on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/pd-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P/D disaggregation on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/wide-expert-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wide expert parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/predicted-latency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Predicted-latency routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/multimodal-and-omni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimodal and omni models on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/responses-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stateful Responses API on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/model-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d model recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_3" id="__nav_3_8_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/autoscaling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Autoscale an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/batch-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch and async serving on llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/rollouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll out changes to an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cut llm-d pod startup on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/traffic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage llm-d traffic and tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observe an llm-d deployment on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validate an llm-d deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put an AI gateway in front of llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9">
+        
+          
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness and evidence
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Correctness and evidence
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/parity-check-a-port/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parity-check a port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/benchmark-a-training-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark a training run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/torch-tpu-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch.tpu API matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/environment-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware generations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cuda-to-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CUDA to TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/supported-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supported models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d infrastructure providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cheatsheets
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Cheatsheets
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/golden/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Golden cheatsheet
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Golden cheatsheet
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack at a glance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/fundamentals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/diagnosis-and-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnosis and evaluation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/reference-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3">
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Repositories
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torch-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch_tpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vllm-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sglang-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torchtitan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/tpu-agent-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tpu-agent-suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4">
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/execution-and-recompiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution and recompiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/serving-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/profiling-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../code/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Code
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-correct-means-for-a-tpu-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What "correct" means for a TPU result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#building-a-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Building a reference
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-tolerances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing tolerances
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Choosing tolerances">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#elementwise-checks-start-from-the-dtype" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Elementwise checks: start from the dtype
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#contractions-scale-by-the-inputs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Contractions: scale by the inputs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model-against-reference-logits-loss-gradients" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model against reference: logits, loss, gradients
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#a-bf16-candidate-against-an-fp32-reference-peak-relative-error" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A bf16 candidate against an fp32 reference: peak-relative error
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-companions-parity-report" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The companion's parity report
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#finding-the-first-divergent-layer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Finding the first divergent layer
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Finding the first divergent layer">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#error-accumulates-bugs-can-dilute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Error accumulates; bugs can dilute
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#bisection-when-captures-are-expensive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bisection when captures are expensive
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#per-op-capture-in-torchtitan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Per-op capture in TorchTitan
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#training-parity-over-n-steps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training parity over N steps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#serving-parity" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Serving parity
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#parity-gates-in-ci" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Parity gates in CI
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#false-alarms-and-real-bugs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        False alarms and real bugs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="correctness-parity-gates-and-numerical-checks">Correctness: parity gates and numerical checks<a class="headerlink" href="#correctness-parity-gates-and-numerical-checks" title="Permanent link">¶</a></h1>
+<div class="chapter-opener" markdown="0">
+<span class="chapter-minutes">40 min read</span>
+</div>
+
+<p><strong>Prerequisites:</strong> <a href="../../part1/ch06-numerical-precision/">Numerical precision and the MXU</a></p>
+<p>A model that runs on a TPU and produces fluent text, a falling loss or plausible images can still be computing the wrong function. A transposed weight, a dropped scale, a mask off by one or a loss summed where it should be averaged rarely crashes anything. Earlier chapters each ended with a check against one of those failures: a layer compared with a CPU run, a loss curve compared with a reference, greedy tokens compared with a trusted build. This chapter turns those checks into one method. It covers what "correct" can mean for a TPU result, how to build a reference you can trust, how to choose a tolerance from the dtype and the operation instead of guessing, how to find the first layer that goes wrong when outputs disagree, and how to wire the result into CI gates that are proven able to fail. It builds directly on <a href="../../part1/ch06-numerical-precision/">chapter 6</a>: every tolerance here traces back to how the MXU rounds.</p>
+<h2 id="what-this-chapter-covers">What this chapter covers<a class="headerlink" href="#what-this-chapter-covers" title="Permanent link">¶</a></h2>
+<ul>
+<li>The four levels of agreement a TPU result can owe its reference (bitwise, elementwise within a dtype tolerance, statistical over training steps, task-level) and which one a given change needs.</li>
+<li>References that are independent of the code under test: CPU float32, a GPU run, eager against compiled, a golden dump.</li>
+<li>Tolerances derived from the dtype, the matmul precision and the operation, using published bounds and measurements instead of guesses.</li>
+<li>Locating a parity failure: capturing activations, finding the first divergent layer, and telling precision, reduction order and bugs apart.</li>
+<li>Parity gates in CI: calibrated tolerances, negative controls that prove a gate can fail, and hardware that exercises the code.</li>
+</ul>
+<h2 id="what-correct-means-for-a-tpu-result">What "correct" means for a TPU result<a class="headerlink" href="#what-correct-means-for-a-tpu-result" title="Permanent link">¶</a></h2>
+<p>On a CPU you might expect a ported function to return exactly the same numbers. On a TPU that expectation is usually wrong, for the reasons <a href="../../part1/ch06-numerical-precision/">chapter 6</a> took apart: a float32 matmul at TorchTPU's default <code>"medium"</code> precision rounds its inputs to bf16; XLA fuses operations and may change the order in which a reduction adds its terms; and a compiled program can keep float32 intermediates that eager mode rounds. So "correct" has to be stated as a level of agreement, chosen before you run the check. There are four useful levels.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Level</th>
+<th style="text-align: left;">You owe it when</th>
+<th style="text-align: left;">Check</th>
+<th style="text-align: left;">Example in this book</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>Bitwise</strong></td>
+<td style="text-align: left;">The change cannot alter the arithmetic: a view instead of a copy, reading the loss less often, two runs of one program with fixed seeds</td>
+<td style="text-align: left;"><code>torch.equal</code>, or equal loss and gradient norm at every logged step</td>
+<td style="text-align: left;">FLUX zero-copy QKV split (<a href="../../part3/ch11-optimization-playbook/">chapter 11</a>); determinism repeats</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Elementwise, within a dtype tolerance</strong></td>
+<td style="text-align: left;">Same math, different rounding: CPU against TPU, eager against compiled, a kernel against the op it replaces</td>
+<td style="text-align: left;"><code>assert_close</code> at the dtype's tolerance, or a bound derived for the operation</td>
+<td style="text-align: left;">Pallas kernel against its reference (<a href="../../part3/ch12-pallas-kernels/">chapter 12</a>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Statistical</strong></td>
+<td style="text-align: left;">Rounding is amplified over many steps or samples: training curves, sampled generation</td>
+<td style="text-align: left;">Loss and gradient norm over steps, judged against measured drift or seed-to-seed spread</td>
+<td style="text-align: left;">FSDP loss parity (<a href="../../part4/ch14-fsdp-torchtitan/">chapter 14</a>); GRPO reward curves (<a href="../../part4/ch15-rl-with-ray/">chapter 15</a>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Task-level</strong></td>
+<td style="text-align: left;">The change alters the model on purpose: quantization, a new kernel path in a server, a different MoE balancer</td>
+<td style="text-align: left;">Greedy tokens with a tie rule, logprob deltas, and an accuracy evaluation</td>
+<td style="text-align: left;">vLLM and SGLang parity gates (<a href="../../part5/ch18-vllm-torchtpu/">chapter 18</a>, <a href="../../part5/ch19-sglang-torchtpu/">chapter 19</a>)</td>
+</tr>
+</tbody>
+</table>
+<p>TorchTitan's TPU onboarding skill uses the same idea for every change to a training recipe and calls it the change's <strong>numerics class</strong>: <strong>bit-identical</strong> (loss and gradient norm equal to the recorded oracle at every logged step of a run of at least 10 steps), <strong>rounding-order</strong> (float32 round-off from tiles, fusion or reduction order: fine for speed, judged on a reference trajectory) and <strong>semantic</strong> (a bf16 gradient reduce, dropped tokens, another load balancer: a separate, labelled recipe, never a tuning lever). The useful discipline is to write the class down before you run the check. If a change you classed as bit-identical produces a difference in the seventh digit, that is a bug, however small the difference looks; <a href="../../part3/ch11-optimization-playbook/">chapter 11</a>'s worked problem 4 turns on exactly that.</p>
+<p>The levels also order the checks. A cheap elementwise check on one layer finds a bug in minutes and points at the layer; a loss curve over a thousand steps finds it in hours and points nowhere. Use the lowest level that can see the change, and the higher levels to confirm that nothing below them was missed.</p>
+<h2 id="building-a-reference">Building a reference<a class="headerlink" href="#building-a-reference" title="Permanent link">¶</a></h2>
+<p>A parity check is a comparison, and its value depends on what you compare against. A reference has to compute the intended function, run with the same weights and inputs, and be <strong>independent</strong> of the code under test.</p>
+<p><strong>CPU float32 is the default reference.</strong> The TorchTPU precision guide's parity procedure runs the same layer or submodule on the CPU and the TPU with synchronized weights (<code>load_state_dict</code>) and identical inputs, then compares outputs and, after <code>loss.backward()</code>, gradients. TorchTitan's onboarding skill makes this the one test that matters for a new model: a tiny configuration in float32 (hidden size 128, two layers that cover every layer type, a vocabulary of 2048, sequence 16, batch 2), the same weights loaded through the model's state-dict adapter with no missing and no unexpected keys, one forward and one backward, and logits, loss and every parameter gradient compared. Two details from that skill are easy to miss. First, perturb parameters that are initialized to one (norm weights, learned scales) with <span class="arithmatex">\(1 + 0.1 \cdot \text{randn}\)</span>, because at their default a dropped multiply is invisible. Second, <code>Module.to(device)</code> unties tied weights; re-tie them after the move and assert that they are the same object, or the reference and the candidate are different models.</p>
+<p><strong>Matmul precision decides what the comparison can see.</strong> At TorchTPU's default, a float32 matmul is one bf16 pass, and the onboarding skill reports that the comparison then measures about <span class="arithmatex">\(10^{-2}\)</span>: for OLMo 2, logits differed by <span class="arithmatex">\(1.6 \times 10^{-2}\)</span> at most and the gradients' relative L2 error was <span class="arithmatex">\(1.85 \times 10^{-2}\)</span> against a bound of <span class="arithmatex">\(2 \times 10^{-2}\)</span>, which leaves no margin for a real bug. Under <code>torch.set_float32_matmul_precision("highest")</code>, restored afterwards, the same comparison measures about <span class="arithmatex">\(10^{-6}\)</span> and the bounds can be tight. Run reference-parity tests at <code>"highest"</code> unless an op refuses it: the skill records that libtpu 0.0.48 rejects HIGHEST for the bf16 ragged dot behind <code>torch._grouped_mm</code>, so an MoE test scopes default precision to the expert path only.</p>
+<p><strong>A GPU run is a reference for higher levels, not for the last bits.</strong> PyTorch on CUDA defaults to <code>"highest"</code> (pure float32) and TorchTPU to <code>"medium"</code> (one bf16 pass), so a float32 model differs between the two in the third or fourth digit before any bug enters (<a href="../../part1/ch06-numerical-precision/">chapter 6</a>). Google's Hugging Face coverage pipeline compares TPU against a GPU baseline at the model level instead: a causal LLM passes if TPU and baseline perplexity differ by at most 0.10 relative, and other models pass on a relative MSE of at most 0.10 (MSE divided by the baseline's variance plus <span class="arithmatex">\(10^{-7}\)</span>), or an absolute MSE under 0.05 for near-constant outputs. That is the right shape of check for a GPU reference: a statistical one.</p>
+<p><strong>Eager against compiled checks the compiler, not the model.</strong> The FLUX case study compiles its fused RoPE function and asserts that the result matches eager execution with <code>torch.testing.assert_close</code> at default tolerances. Useful, but both sides share the model code, so a wrong formula passes. Pair it with a reference that is independent.</p>
+<p><strong>A golden dump, when the reference cannot run in your process.</strong> For a model ported from Megatron, MaxText or custom code, the onboarding skill writes a small script next to the test that runs the reference once and saves one file: configuration, seed, tokens and positions, the reference state dict in its own key names, logits, loss, every gradient, and provenance (repository, commit, framework version, device, dtype policy). The test loads that file and runs the same comparison without importing the reference framework. Regenerate it when the reference moves, and say so in the commit.</p>
+<div class="admonition warning">
+<p class="admonition-title">An unverified reference is not a weak pass</p>
+<p>The TPU Agent Suite's <code>compare_parity.py</code> returns three verdicts, not two. <code>UNVERIFIED</code> means the model had no independent plain-PyTorch path, so both sides ran the same rewritten code; the numbers cannot catch an error in the rewrite. Treat it as "not checked" and build an independent reference. The same applies to a CPU-only laptop run of a CPU-versus-TPU helper: with no TPU it compares the CPU with itself, which tests the plumbing and nothing else.</p>
+</div>
+<p>Two more rules apply to every reference. Compare like with like: bf16 against bf16, or float32 under <code>Precision.HIGHEST</code> against float32; comparing bf16 against float32 measures quantization. And when you compare two training runs op by op, both must use the same dtype and the same seed: TorchTitan's numerics debugging skill matches ops between runs by shape and a float64 L1 norm, and a precision change makes every row diverge.</p>
+<h2 id="choosing-tolerances">Choosing tolerances<a class="headerlink" href="#choosing-tolerances" title="Permanent link">¶</a></h2>
+<p>A tolerance is a claim: "a correct implementation differs from the reference by at most this much, and a broken one by more." Both halves need evidence. The first figure collects the bounds that PyTorch and TorchTitan's onboarding skill use, by dtype and by check; the second adds two more, the onboarding skill's 3-step loss bound and the TPU Agent Suite's peak-relative bound, next to the errors their sources measured on clean runs and on deliberate faults or controls.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch23/tolerance-ladder.png" data-desc-position="bottom"><img alt="A dot plot on one log axis from 10⁻⁷ to 1, in three stacked panels that share the scale (decade labels under the last panel only, gridlines in all three); each row is one check with its value printed right of the dot; ink dots are bounds and the one green dot is a measured error. Panel Elementwise, like with like: assert_close defaults: float32 rtol 1.3 × 10⁻⁶, float16 rtol 10⁻³, bfloat16 rtol 1.6 × 10⁻². Panel Model vs reference under &quot;highest&quot; (OLMo 2): loss rtol 10⁻⁵, logits rtol 10⁻⁴, gradients rel L2 10⁻⁴. Panel Model vs reference at default precision (Gemma 4): loss rtol 10⁻³, logits rtol 10⁻², gradients rel L2 2 × 10⁻², and a green dot, measured: OLMo 2, at 1.85 × 10⁻², just left of the 2 × 10⁻² bound. The axis title reads: Relative error or bound (log scale): a check passes left of its bound." src="../../../assets/ch23/tolerance-ladder.png"></a></p>
+<p><em>Each ink dot is a relative bound, and a check passes while its error stays left of it. The bounds span more than four decades, from float32's <code>assert_close</code> default to the model-level bounds at default precision; only the relative part is drawn, and the absolute bounds (<code>atol</code>) are in the tables below. The green dot is OLMo 2's measured gradient error at default precision, 1.85 × 10⁻² against 2 × 10⁻²: almost no margin, which is why the reference test runs at "highest".</em></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch23/tolerance-margins.png" data-desc-position="bottom"><img alt="A dot plot on the same log axis, 10⁻⁷ to 1, in two stacked panels (decade labels under the last panel only); each panel has one dotted ink vertical rule for its bound, and each row is one measured error, green for a clean run and orange for a deliberate fault or control, its value printed beside the dot. Panel 3-step loss: GraphTrainer vs per-block compile, rule labelled bound 10⁻⁴: measured at fp32, step 2 at 2.9 × 10⁻⁵ and step 3 at 1.4 × 10⁻⁵, both left of the rule; control: warmup 3 not 2, two shifts the source gives without step numbers, 0.014 and 0.027 (1.4 × 10⁻² and 2.7 × 10⁻²), both far right of it. Panel Module peak relative: CPU vs TPU v6e, bf16, rule labelled bound 5 × 10⁻², compare_parity.py: noise, layer 23 at 2.92 × 10⁻² and noise, logits at 3.09 × 10⁻², just left of the rule; fault: one layer off by 10% at 0.1085, right of it. The axis title reads: Relative error or bound (log scale): a check passes left of its bound." src="../../../assets/ch23/tolerance-margins.png"></a></p>
+<p><em>Two bounds next to the errors that justify them. The 3-step loss bound (OLMo 2, fp32) sits between the clean runs, which measure below it, and a schedule change, which lands more than two decades above it: the gate can fail. The peak-relative bound (mamba-130m) sits between device noise near 3% and a 10% bug that reads 10.85%; a rewrite wrong by less than about 3% cannot be told from that noise.</em></p>
+<h3 id="elementwise-checks-start-from-the-dtype">Elementwise checks: start from the dtype<a class="headerlink" href="#elementwise-checks-start-from-the-dtype" title="Permanent link">¶</a></h3>
+<p><code>torch.testing.assert_close</code> picks <code>rtol</code> and <code>atol</code> from the dtype, and the TorchTPU guide tells you to start there and relax them only where reduced-precision accumulation explains it:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">dtype</th>
+<th style="text-align: left;"><code>rtol</code></th>
+<th style="text-align: left;"><code>atol</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>torch.float32</code></td>
+<td style="text-align: left;">1.3e-6</td>
+<td style="text-align: left;">1e-5</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>torch.bfloat16</code></td>
+<td style="text-align: left;">1.6e-2</td>
+<td style="text-align: left;">1e-5</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>torch.float16</code></td>
+<td style="text-align: left;">1e-3</td>
+<td style="text-align: left;">1e-5</td>
+</tr>
+</tbody>
+</table>
+<p>An element passes when <span class="arithmatex">\(|out - ref| \le atol + rtol \cdot |ref|\)</span>. The companion code reports the worst element's ratio of the two sides as <code>tol_ratio</code>: <code>allclose</code> holds exactly when <code>tol_ratio</code> is at most 1, and the number says by how much a check passes or fails, on one scale for every layer.</p>
+<p>Read a failure by its pattern, as the TorchTPU guide describes: many mismatched elements with small absolute differences point to rounding or accumulation order; a few large ones, or a large greatest absolute difference, point to a logic bug, and the reported index tells you where. Do not read <code>max_rel</code> alone. Near a zero reference, a relative difference is huge for any rounding at all: the companion's first check passes float32 <code>allclose</code> with a <code>max_rel</code> of <span class="arithmatex">\(6.1 \times 10^{-3}\)</span>, because that element's reference is tiny and <code>atol</code> covers it.</p>
+<h3 id="contractions-scale-by-the-inputs">Contractions: scale by the inputs<a class="headerlink" href="#contractions-scale-by-the-inputs" title="Permanent link">¶</a></h3>
+<p><a href="../../part1/ch06-numerical-precision/">Chapter 6</a> derived the bound for a matmul whose inputs are rounded with unit roundoff <span class="arithmatex">\(u\)</span> and summed in float32: <span class="arithmatex">\(|C_{ij} - \hat C_{ij}| \le (2u + K \cdot 2^{-24}) \sum_k |A_{ik}||B_{kj}|\)</span>. The scale is <span class="arithmatex">\(|A||B|\)</span>, not <span class="arithmatex">\(|C|\)</span>, so a fixed <code>rtol</code> fails on outputs that cancelled to near zero while a bound scaled by the inputs does not. Use it for single matmuls and convolutions; for a whole model, use the model-level bounds below.</p>
+<h3 id="model-against-reference-logits-loss-gradients">Model against reference: logits, loss, gradients<a class="headerlink" href="#model-against-reference-logits-loss-gradients" title="Permanent link">¶</a></h3>
+<p>TorchTitan's onboarding skill states the bounds it holds a new model to, and they depend on the matmul precision of the test:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Compared</th>
+<th style="text-align: left;"><code>"highest"</code> (dense; OLMo 2)</th>
+<th style="text-align: left;">Default precision, dense (Gemma 4)</th>
+<th style="text-align: left;">Default precision, MoE (Gemma 4)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Logits</td>
+<td style="text-align: left;">atol 1e-4, rtol 1e-4</td>
+<td style="text-align: left;">atol 5e-2, rtol 1e-2</td>
+<td style="text-align: left;">atol 1e-1, rtol 2e-2</td>
+</tr>
+<tr>
+<td style="text-align: left;">Loss</td>
+<td style="text-align: left;">atol 1e-5, rtol 1e-5</td>
+<td style="text-align: left;">atol 5e-3, rtol 1e-3</td>
+<td style="text-align: left;">atol 5e-3, rtol 2e-3</td>
+</tr>
+<tr>
+<td style="text-align: left;">Gradients</td>
+<td style="text-align: left;">relative L2 at most 1e-4 per tensor</td>
+<td style="text-align: left;">relative L2 at most 2e-2 per tensor</td>
+<td style="text-align: left;">same</td>
+</tr>
+</tbody>
+</table>
+<p>Gradients get a different metric on purpose. They span orders of magnitude, and an absolute tolerance that fits the large ones accepts a zeroed or sign-flipped small one. The skill bounds each gradient tensor by its relative L2 error, <span class="arithmatex">\(\lVert g - g_\text{ref} \rVert / \lVert g_\text{ref} \rVert\)</span>, with an absolute floor of <span class="arithmatex">\(10^{-6}\)</span> only where the reference norm is below <span class="arithmatex">\(10^{-4}\)</span>. It also records a cautionary example: an earlier port used <code>atol 8e-2, rtol 2e-2</code> elementwise for gradients, which passes a zeroed gradient whose entries are all below 0.08. The companion code reproduces that trap: a zeroed gradient of magnitude about <span class="arithmatex">\(10^{-3}\)</span> passes <code>allclose</code> at atol 8e-2 and has a relative L2 error of 1.00, fifty times the bound.</p>
+<h3 id="a-bf16-candidate-against-an-fp32-reference-peak-relative-error">A bf16 candidate against an fp32 reference: peak-relative error<a class="headerlink" href="#a-bf16-candidate-against-an-fp32-reference-peak-relative-error" title="Permanent link">¶</a></h3>
+<p>Sometimes the comparison is deliberately cross-dtype: a bf16 serving path against the model's float32 PyTorch code on a CPU. Elementwise <code>allclose</code> at bf16 tolerance fails there on near-zero elements, which is the false alarm in the companion's second check (9.4% of elements mismatched, every one explained by quantization). The TPU Agent Suite's <code>compare_parity.py</code> uses a scale-aware metric instead: the largest absolute difference divided by the reference tensor's own peak magnitude, which means the same thing on logits of magnitude 10 and activations of magnitude 0.02. Its default bound is 5%, and the reason is a measurement: on mamba-130m, CPU bf16 against TPU v6e bf16 with identical code, device noise alone reached 2.92% at layer 23 and 3.09% on the logits, while a deliberate 10% error in one layer read 10.85%. The same comment states the floor honestly: a rewrite wrong by less than roughly 3% is indistinguishable from device noise at that probe size, and no threshold fixes that; compare more modules or widen the probe set. The suite deliberately ships no default absolute bound, because tensor scales in that one model ran from 8.1 at layer 0 to 341.9 at layer 23.</p>
+<h3 id="the-companions-parity-report">The companion's parity report<a class="headerlink" href="#the-companions-parity-report" title="Permanent link">¶</a></h3>
+<p><code>parity_report(ref, out, dtype)</code> in <code>code/ch23_correctness/parity.py</code> returns every number above, so one call answers "did it pass" and "how should I read it":</p>
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">parity</span><span class="w"> </span><span class="kn">import</span> <span class="n">parity_report</span>
+
+<span class="n">rep</span> <span class="o">=</span> <span class="n">parity_report</span><span class="p">(</span><span class="n">out_cpu_fp32</span><span class="p">,</span> <span class="n">out_tpu</span><span class="o">.</span><span class="n">cpu</span><span class="p">(),</span> <span class="n">torch</span><span class="o">.</span><span class="n">float32</span><span class="p">)</span>   <span class="c1"># dtype sets the tolerance</span>
+<span class="n">rep</span><span class="p">[</span><span class="s2">"allclose"</span><span class="p">],</span> <span class="n">rep</span><span class="p">[</span><span class="s2">"tol_ratio"</span><span class="p">],</span> <span class="n">rep</span><span class="p">[</span><span class="s2">"mismatch_fraction"</span><span class="p">],</span> <span class="n">rep</span><span class="p">[</span><span class="s2">"worst_index"</span><span class="p">]</span>
+<span class="n">rep</span><span class="p">[</span><span class="s2">"peak_rel"</span><span class="p">],</span> <span class="n">rep</span><span class="p">[</span><span class="s2">"rel_l2"</span><span class="p">]</span>                                     <span class="c1"># for cross-dtype and gradients</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>$ python code/ch23_correctness/parity.py --cpu-smoke   (excerpt)
+1. Like with like: float32 vs float32, summation order changed (expect PASS)
+   allclose=True   mismatched 0/16384 (0.0%)  max_abs=2.38e-06  max_rel=6.11e-03  tol_ratio=0.17  peak_rel=6.00e-07 ...
+2. bf16 candidate vs float32 reference at bf16 tolerance (a false alarm)
+   allclose=False  mismatched 1539/16384 (9.4%)  max_abs=1.34e-02  max_rel=1.47e+01  tol_ratio=2.3e+02  peak_rel=3.37e-03 ...
+3. A real bug: the weight used transposed (expect FAIL on every measure)
+   allclose=False  mismatched 16384/16384 (100.0%)  max_abs=6.54e+00  max_rel=3.39e+04  tol_ratio=5.1e+05  peak_rel=1.65e+00 ...
+</code></pre></div>
+<p>Compare the three rows: the false alarm fails on 9% of elements with a peak-relative error of 0.34%; the bug fails on every element with a peak-relative error of 165%. Whatever the tolerance, record the measured error next to it, as the onboarding skill requires in every pull request. A bound with no measurement beside it cannot be reviewed.</p>
+<h2 id="finding-the-first-divergent-layer">Finding the first divergent layer<a class="headerlink" href="#finding-the-first-divergent-layer" title="Permanent link">¶</a></h2>
+<p>When a model's output fails parity, the output tells you little about where. Capture every layer's output on both sides, compare them in execution order, and open the first one that fails. The companion <code>bisect_demo.py</code> does this on a 12-block residual MLP: the reference is the model in float32 on the CPU, and a bug is injected by multiplying block 7's <code>fc1</code> weight by 1.10, the same size of fault the TPU Agent Suite's <code>compare_parity.py</code> is calibrated against. Forward hooks record each block's output.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch23/bisect-layers.gif" data-desc-position="bottom"><img alt="An animation in five frames of peak relative error for a bf16 candidate against a float32 reference, on a 12-block residual MLP with a bug injected in block 7. A strip of four steps under bf16 vs float32 and the frame's title sit at the top; a heading reads Peak relative error (%), bf16 candidate vs float32 reference; a legend reads Clean run (blue), With the bug in block 7 (orange), Bound 5% (dotted) and Changed this step; in frames 2 to 4 the left panel is ringed, in frame 5 the right one. Two panels share one baseline and are drawn to the same scale, so the dotted 5% bound sits at one height: left, per block, blocks 0 to 11 and the head, 0 to 6%; right, rows inside block 7, norm, fc1, act, fc2 and block out, 0 to 15%. Frame 1: the clean run, blocks 0 to 4, labelled 0.54 at block 0; reference float32 on the CPU, candidate the same weights in bf16. Frame 2: blocks 5 to 8 appear, labelled 1.04 at block 8; each block adds its own rounding to what it received. Frame 3: blocks 9 to the head appear; error grows from 0.54% at block 0 to 1.04% at block 8, all under 5%. Frame 4: a bug is injected, block 7's fc1 weight times 1.10; from block 7 to the head each block shows a thin clean bar beside an orange bar of 3.9, 3.6, 3.1, 2.9, 3.0 and 3.7%, all under 5%: the residual dilutes the bug. Frame 5: the rows inside block 7 appear on the right, clean in blue and with the bug in orange: norm 1.3 and 1.3, fc1 0.7 and 10.2, act 0.8 and 11.1, fc2 0.8 and 13.7, block out 0.9 and 3.9, the orange bars labelled 10.2, 11.1, 13.7 and 3.9; fc1 is the first row over 5%, at 10.2%; fc2 is larger, 13.7%, but later." src="../../../assets/ch23/bisect-layers.gif"></a></p>
+<p><em>Watch the clean bars grow: every layer adds its own rounding to what it received, so a deep model's last layers sit higher than its first, with no bug anywhere. Then watch the bug almost disappear at the block level in bf16, and the finer rows inside block 7 catch it.</em></p>
+<h3 id="error-accumulates-bugs-can-dilute">Error accumulates; bugs can dilute<a class="headerlink" href="#error-accumulates-bugs-can-dilute" title="Permanent link">¶</a></h3>
+<p>In a clean run, each layer's output carries the rounding of every layer before it. In the demo, the bf16 candidate's peak-relative error grows from 0.54% at block 0 to 1.04% at block 8, and the float32 candidate's <code>tol_ratio</code> from 0.04 to 0.12. A tolerance that fits the first layer can fail the last one of a deeper model with no bug at all, which is one reason per-layer bounds should come from a measured clean run of the same depth.</p>
+<p>The bug teaches the opposite lesson. In the bf16 comparison, block 7's output reads 3.89% and the head 3.70%: under the 5% bound. The fault is in the MLP branch, and the residual connection adds that branch to a stream that is much larger, so a 10% error in <code>fc1</code> becomes a 4% error in the block's output. A block-level gate passes, and so does an end-to-end check on the head. Only finer rows catch it:</p>
+<div class="highlight"><pre><span></span><code>$ python code/ch23_correctness/bisect_demo.py --cpu-smoke   (excerpt)
+4. Module rows of block 7 (bf16 vs fp32, first breach in execution order)
+   blocks.7.norm    clean   1.31%   bug   1.31%
+   blocks.7.fc1     clean   0.74%   bug  10.23%   &lt;- breach
+   blocks.7.act     clean   0.82%   bug  11.11%   &lt;- breach
+   blocks.7.fc2     clean   0.84%   bug  13.72%   &lt;- breach
+   blocks.7         clean   0.93%   bug   3.89%
+   first_divergent_layer over 63 module rows: clean None, bug 37 (blocks.7.fc1)
+</code></pre></div>
+<p>The largest row is <code>fc2</code>, downstream of the fault, because errors grow as they flow forward. Read the rows in execution order and open the first breach, which is <code>fc1</code>. This is why the TPU Agent Suite's parity capture hooks individual modules; <a href="https://dev.to/gde/tpu-agent-suite-onboard-profile-and-tune-pytorch-on-cloud-tpu-49ih?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TPU Agent Suite: Onboard, Profile and Tune PyTorch on Cloud TPU</a> shows the same dilution (2.23% at the block output for a 10% <code>fc1</code> fault).</p>
+<p><code>first_divergent_layer(ref_acts, out_acts, dtype)</code> returns that index. By default it applies elementwise <code>allclose</code> at the dtype's tolerance, which suits like-with-like comparisons; pass <code>peak_tol=0.05</code> for a bf16 candidate against a float32 reference. A shape mismatch, a NaN on one side only or a missing layer counts as a divergence: <code>compare_parity.py</code> makes the same point about shapes, that a cropping comparison turns a real divergence into a pass.</p>
+<h3 id="bisection-when-captures-are-expensive">Bisection when captures are expensive<a class="headerlink" href="#bisection-when-captures-are-expensive" title="Permanent link">¶</a></h3>
+<p>Capturing every activation of a large model costs memory and time. If each probe is a run that captures one layer, a binary search finds the first failing layer in about <span class="arithmatex">\(\log_2 n\)</span> runs: probe the middle; if it fails, the first failure is there or earlier; if it passes, it is later. In the demo's float32 comparison, <code>bisect_layers</code> probes blocks 6, 9 and 7 and finds block 7 in 3 runs instead of 13.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch23/bisect-like-with-like.gif" data-desc-position="bottom"><img alt="An animation in six frames of a float32 candidate with its sums reordered against the float32 reference, on the same 12-block residual MLP with the bug in block 7. A strip groups the steps under Compare (1 and 2) and Bisect (3 to 5); a legend reads Passes (green dot), Fails (orange dot), allclose limit (dotted) and Changed this step. The panel, Tolerance ratio per block (log scale): float32 vs float32, sums reordered, runs from 0.01 to 100,000 for blocks 0 to 11 and the head, with a dotted allclose limit at 1. Under the axis, a not probed row and an open range row. Frame 1: the clean comparison; every row passes, the ratio growing from 0.04 to 0.12. Frame 2: with the bug, block 7 jumps to 8,974 times the limit and every later row stays near it, between about 7,400 and 9,800; one ring goes around the six orange dots. Frames 3 to 5 are bisection probes, one capture run each, showing only the probed rows, a question mark in the not probed row for every other block, and a bracket under the range still open, ringed when it changes. Probe 1, block 6, with blocks 0 to the head open: 1: pass at 0.09, so the first failure is later. Probe 2, block 9, with block 7 to the head open: 2: fail, so the first failure is there or earlier. Probe 3, block 7, with blocks 7 and 8 open: 3: fail. Frame 6: the first divergent layer is block 7, with the bracket under block 7 alone and beside it the label block 7: first fail; 3 capture runs instead of 13; open block 7: its fc1 weight is wrong." src="../../../assets/ch23/bisect-like-with-like.gif"></a></p>
+<p><em>Like with like, the bug stands thousands of times above the limit at block 7 and at every row after it, so a binary search over layers is safe: three capture runs find block 7.</em></p>
+<p>Binary search is valid only if a failure persists downstream once it starts. That holds in the like-with-like float32 comparison, where the bug is thousands of times the tolerance at every later row. It fails in the bf16 comparison, where the rows after the bug drop back under the bound: a probe at block 9 would pass, and the search would wander off. So the rule is: bisect with a tight like-with-like comparison; with a loose cross-dtype one, capture every row and take the first breach.</p>
+<h3 id="per-op-capture-in-torchtitan">Per-op capture in TorchTitan<a class="headerlink" href="#per-op-capture-in-torchtitan" title="Permanent link">¶</a></h3>
+<p>TorchTitan keeps the industrial version as a skill in its repository's <code>.claude/skills</code> directory, <code>numerics_debugging</code>, for runs that should agree bitwise or within float32 reduction-order noise: eager against <code>aot_fx_trace</code>, FSDP against no FSDP, before against after a refactor. It captures per-op activations on one designated step with <code>torch.utils._debug_mode.DebugMode</code>, computing statistics inline in float64 so tensors are not held, and writes one log per rank. A standard-library script diffs two logs into an HTML report in which each row pairs one op from each run and cells turn red, on a log scale, as a statistic diverges. The capture is run like this, once per side:</p>
+<div class="highlight"><pre><span></span><code>./run_train.sh<span class="w"> </span>--dump_folder<span class="w"> </span>./outputs/run_A<span class="w"> </span>--training.steps<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--profiler.dump_numerics<span class="w"> </span>--profiler.profile_freq<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--debug.seed<span class="w"> </span><span class="m">42</span><span class="w"> </span>--debug.deterministic<span class="w"> </span>--training.mixed_precision_param<span class="w"> </span>float32
+</code></pre></div>
+<p>The tracer is wired in by patching torchtitan for the capture run and reverting afterwards; the skill's references give the patch set and the manual overrides for ops that the automatic matcher pairs wrongly between eager and traced runs (activation-checkpoint recompute under a shorter module name, per-layer counter shifts, collectives that are renamed when lowered). Its hash options make the levels of agreement concrete: <code>"norm"</code> (an L1 norm in float64, which keeps tolerance semantics) or <code>"hash_tensor"</code> (a bit-exact XOR reduction of the bytes).</p>
+<h2 id="training-parity-over-n-steps">Training parity over N steps<a class="headerlink" href="#training-parity-over-n-steps" title="Permanent link">¶</a></h2>
+<p>A training step is a function of the weights, and the optimizer feeds each step's rounding into the next. That makes step 1 special and the later steps statistical.</p>
+<p><strong>Step 1 is the sharp check.</strong> It has no optimizer state, so a gap there is a bug. TorchTitan's onboarding bar expects eager, per-block compile and GraphTrainer to agree on step-1 loss within about <span class="arithmatex">\(10^{-4}\)</span> on its debug model. Bound step 1 tightly, and check loss, gradient norm and gradients independently so that one failed check does not skip the others.</p>
+<p><strong>Later steps drift, and the drift is not a bug.</strong> AdamW amplifies round-off, and the gap grows with the step count: the skill records OLMo 2 eager against compile at <span class="arithmatex">\(1.6 \times 10^{-4}\)</span> through step 10 and <span class="arithmatex">\(6.1 \times 10^{-3}\)</span> by step 12, GPT-OSS at <span class="arithmatex">\(2.5 \times 10^{-3}\)</span> by step 10, and the merged Muse Glimmer debug model at <span class="arithmatex">\(1.45 \times 10^{-2}\)</span>; a multi-step CPU-against-device test of that model saw gaps from 0.004 to 0.37 across seeds after two Adam steps, all amplified bf16 error. So a later-step bound comes from a measured clean run, and for a long run the skill judges the trajectory on post-warmup medians, "never a per-step 1e-4 bound over N steps". A short comparison can still be tight when both sides are float32: GraphTrainer against per-block compile on OLMo 2 agreed over 3 steps within a relative <span class="arithmatex">\(10^{-4}\)</span>, measured 0, <span class="arithmatex">\(2.9 \times 10^{-5}\)</span> and <span class="arithmatex">\(1.4 \times 10^{-5}\)</span>, while a bf16-parameter MoE measured <span class="arithmatex">\(8.2 \times 10^{-4}\)</span> over the same 3 steps; set the bound from the dtype you actually run.</p>
+<p><strong>Determinism is its own check.</strong> Two runs with <code>--debug.seed=42 --debug.deterministic</code> must give equal loss and gradient norm at every step: equal, not close. The skill insists on reading the values from the TensorBoard event file with every step present, because stdout prints 5 digits and a log that skipped steps compares equal on the steps it has.</p>
+<p><strong>The control must be able to move the metric.</strong> The onboarding skill's control for a 3-step loss comparison is a schedule change: warmup 3 steps instead of 2 moved OLMo 2's loss by <span class="arithmatex">\(1.4 \times 10^{-2}\)</span> and <span class="arithmatex">\(2.7 \times 10^{-2}\)</span>, far outside the bound. Scaling <code>max_norm</code> or the gradients is not a control, because AdamW's update is invariant to gradient scale and stays inside any bound. That invariance is also why <a href="../../part4/ch14-fsdp-torchtitan/">chapter 14</a>'s summed-instead-of-averaged gradients can look almost right for a while: the gradient norm and clipping reveal it, the loss curve barely does. The companion reproduces both halves on a laptop:</p>
+<div class="highlight"><pre><span></span><code>5. Loss-curve parity over 6 AdamW steps (step 0 tight, later steps looser)
+   reordered sums: rel diff 0.0e+00 1.1e-07 0.0e+00 6.9e-08 1.5e-07 0.0e+00  -&gt; True
+   warmup 3 not 2: rel diff 0.0e+00 3.0e-02 7.0e-02 4.5e-02 3.3e-02 3.2e-02  -&gt; False (steps [1, 2, 3, 4, 5])
+</code></pre></div>
+<p><strong>Across seeds, compare distributions.</strong> For reinforcement learning or anything sampled, a single curve is one draw. <a href="../../part4/ch15-rl-with-ray/">Chapter 15</a> followed the Miles team, who ran two seeds on TPU and two on GPU and judged the reward curves equal "within seed-to-seed variation". Run more than one seed before you call two curves different.</p>
+<h2 id="serving-parity">Serving parity<a class="headerlink" href="#serving-parity" title="Permanent link">¶</a></h2>
+<p>A server adds two things a training test does not have: generation, where one changed token changes everything after it, and a model that you may change on purpose (quantization, a new attention kernel, speculative decoding). Serving parity therefore has three layers.</p>
+<p><strong>Greedy tokens.</strong> With <code>temperature: 0</code>, a correct build returns the same tokens as a trusted one, and <a href="../../part5/ch18-vllm-torchtpu/">chapter 18</a>'s client checks exactly that (<code>parity PASS: 4/4 prompts identical</code>). Exact agreement catches a wrong checkpoint, a broken kernel or a quantization that changed the model. It also fails on two correct builds whenever one position is a near tie and the two numeric paths round it differently.</p>
+<p><strong>Logprobs with a tie rule.</strong> The <code>verify_cpu_vs_tpu_serving_parity</code> gate in the code that accompanies <a href="https://dev.to/gde/vllm-and-sglang-on-tpu-production-serving-with-llm-d-10-57li?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">vLLM and SGLang on TPU: Production Serving with llm-d 1.0</a> (<a href="https://github.com/ainaomotayo/torchtpu-sprint-26h4/blob/main/code/sample_02_vllm_sglang_agentic_serving_and_raiden.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">source</a>) sends a fixed prompt suite to <code>/v1/completions</code> with <code>temperature: 0</code> and <code>logprobs: k</code>, runs the same prompts through a CPU PyTorch reference, and walks the greedy tokens. On agreeing positions it checks the chosen token's logprob within <code>logprob_atol</code> (default 0.1) and the overlap of the top-k candidates (mean at least 0.6). At the first disagreement it asks whether the reference itself was near a tie: if the reference's top-1 minus top-2 logprob margin is under the <strong>tie gap</strong>, the flip is rounding and comparison of that prompt stops; otherwise it is a real mismatch. The tie gap is measured, not chosen: twice the RMS logprob difference on agreeing positions, with a floor of <span class="arithmatex">\(10^{-3}\)</span>, the rule in the TPU Agent Suite's <code>compare_parity.py</code>. The factor of 2 is there because two logits drifting in opposite directions can bridge about twice the typical difference, and the RMS, not the maximum, is used so that one badly wrong element cannot inflate the threshold meant to catch it. One more guard closes the loop: if the noise alone pushes the tie gap above <code>max_tie_gap</code> (default 0.05), the gate fails, because a systematic error inflates the noise and a gap that wide would excuse real mismatches. In that code's smoke run, a bf16 endpoint against a float32 reference passed (57 tokens compared, largest logprob difference 0.0148, top-k overlap 0.98, tie gap 0.0099) and the same endpoint with a 10% LM-head scale bug failed (largest difference 0.1238).</p>
+<p><code>compare_parity.py</code> applies the tie rule to <strong>teacher-forced</strong> logits: both sides run one forward pass over the same fixed token sequence, so every position is compared on the same inputs and one flipped token cannot cascade. The companion's <code>top1_agreement</code> does the same:</p>
+<div class="highlight"><pre><span></span><code>6. Greedy-token parity on teacher-forced logits (tie rule from compare_parity.py)
+   bf16 head: 47/48 agree, ties 1, real 0, tie gap 0.0058 -&gt; True
+   sign bug:  9/48 agree, real disagreements 36 -&gt; False
+</code></pre></div>
+<p><strong>Task metrics.</strong> A change that alters the model on purpose needs an accuracy evaluation as well. vLLM-TorchTPU's CI runs <code>check_regression.py --mode eval</code> against the same live server as its performance check, comparing <code>lm_eval</code> accuracy (<code>mmlu_llama</code> and <code>mmlu_pro</code> by <code>exact_match</code>; <code>humaneval_plus_tpu</code> and <code>mbpp_plus_tpu</code> by pass@1, nightly) with a stored baseline. The allowed drop is 1.5 percentage points by default. Where the baseline carries a standard error, the gate becomes a one-sided 95% test on the difference of two independent runs:</p>
+<div class="arithmatex">\[
+\text{allowed drop} = \max\left(\text{tolerance},\; 1.645 \sqrt{se_\text{baseline}^2 + se_\text{run}^2}\right)
+\]</div>
+<p>If only the baseline records a standard error, the combined error is <span class="arithmatex">\(\sqrt{2}\, se_\text{baseline}\)</span>; if only the run does, it is <span class="arithmatex">\(se_\text{run}\)</span> and the baseline is treated as exact. The guide explains why both errors are combined: using one raw standard error would still fail about 24% of clean reruns on a small benchmark such as <code>humaneval_plus_tpu</code> (164 problems). For a new baseline whose run-to-run spread is not yet known, <code>EVAL_SOFT_FAIL=1</code> turns an eval regression into a warning while performance regressions still fail. The vLLM-TorchTPU coding guidance makes evaluation a rule: any change that can affect output, accuracy or serving behaviour ships with evaluation results in its pull request, with before-and-after evaluation on the same machine for numerics.</p>
+<h2 id="parity-gates-in-ci">Parity gates in CI<a class="headerlink" href="#parity-gates-in-ci" title="Permanent link">¶</a></h2>
+<p>A gate is a check that blocks a change. The figure below orders the gates from cheapest to most expensive. Before any of them runs, write down the change's numerics class, and give each gate a negative control that runs in the same test and must fail. Then each gate that applies to the change runs only when the one before it passed: training parity for a change that trains, serving parity for one that serves, and an accuracy evaluation for a change that alters the model on purpose and, in vLLM-TorchTPU, for any change that can affect output. Each failure sends you to the bisection of the previous section rather than to a wider tolerance.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch23/parity-gates.png" data-desc-position="bottom"><img alt="A ladder read from top to bottom. A dark pill, A change, has an arrow down to a grey card, Write down the numerics class, bit-identical, rounding-order or semantic, and an arrow down to a grey card, Prove each gate can fail, it must fail on a negative control. An arrow leads down into five white numbered gate cards, each joined to the next by an arrow down. Gate 1: Op or kernel parity, assert_close at the dtype's tolerance. Gate 2: Model vs reference at &quot;highest&quot;, logits, loss and every gradient. Gate 3: Training steps, with the tag if it trains, step 1 tight, later steps vs measured drift. Gate 4: Serving parity, with the tag if it serves, greedy tokens, logprobs with the tie rule. Gate 5: Accuracy eval, with the tag if it alters the model, drop within max(1.5 pp, 1.645 × combined se). An arrow from gate 5 leads down to a green card, Ship, with bounds and measured errors in the PR. From the right side of every gate a short orange line joins one orange rail, labelled fail, that runs down the right and ends with an arrow in an orange card at the bottom right, Bisect, open the first divergent layer." src="../../../assets/ch23/parity-gates.png"></a></p>
+<p><em>A change here is a new kernel, a flag, a port or a quantization. Gates run from cheapest to most expensive, each only when the one above it passed and only for the kind of change its tag names; every failure goes to bisection, never to a wider tolerance.</em></p>
+<p>The vLLM-TorchTPU coding guidance and TorchTitan's onboarding skill add rules about the gates themselves, and most of them are about tests that pass for the wrong reason:</p>
+<ul>
+<li><strong>A gate must be able to fail.</strong> The vLLM-TorchTPU coding guidance: a regression test must fail without the fix; if reverting the fix does not turn the test red, the test is not testing the fix. TorchTitan's onboarding skill puts the negative control inside the parity test: feed the comparison the reference gradients zeroed, and again sign-flipped, and assert that it fails both times. "A bound that cannot reject those is not a bound." For feature tests, remove the feature and assert that the output moves (drop the document mask and require the attention output to move by more than 10%).</li>
+<li><strong>Run on hardware that exercises the code, and make sure the test actually runs there.</strong> vLLM-TorchTPU routes tests with pytest markers: unmarked tests run in CPU pods with <code>JAX_PLATFORMS=cpu</code>, <code>tpu_test</code> on a v7x 1x1x1 slice and <code>multichip</code> on 2x2x1. Its guidance warns that green CI is not the same as exercised code: check the pipeline's ignore lists and markers. TorchTitan's CI has a related trap: a plain <code>TestCase</code> with <code>skipUnless(&lt;detect tpu&gt;)</code> is classified onto the CPU shard and skips on every run, green.</li>
+<li><strong>Use the smallest hardware that exercises the behaviour.</strong> Coverage that exists only on large configurations does not count as coverage.</li>
+<li><strong>Keep timing out of correctness tests.</strong> Correctness belongs in pytest, performance in the benchmark harness; a timing assert in a unit test produces flaky failures (<a href="../ch24-performance-evidence/">chapter 24</a> builds the performance gates).</li>
+<li><strong>Make accuracy harnesses generic.</strong> Model, configuration and threshold are arguments, not constants hard-coded per model.</li>
+<li><strong>Fail loudly in code that can be silently wrong.</strong> Assert untested assumptions, especially in quantization and kernels, "where the failure mode is silently wrong numbers rather than a crash", and do not hide a dtype mismatch with a cast: find where the dtypes diverged.</li>
+</ul>
+<h2 id="false-alarms-and-real-bugs">False alarms and real bugs<a class="headerlink" href="#false-alarms-and-real-bugs" title="Permanent link">¶</a></h2>
+<p>Most parity failures on a TPU are expected precision effects, and most real bugs produce plausible output. The table pairs the common false alarms with the bugs that resemble them.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">What you see</th>
+<th style="text-align: left;">Usually a false alarm when</th>
+<th style="text-align: left;">Usually a real bug when</th>
+<th style="text-align: left;">What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">float32 outputs differ from CPU or GPU by about <span class="arithmatex">\(10^{-3}\)</span> to <span class="arithmatex">\(10^{-2}\)</span></td>
+<td style="text-align: left;">The TPU ran at the default <code>"medium"</code> precision (one bf16 pass)</td>
+<td style="text-align: left;">The difference survives <code>"highest"</code></td>
+<td style="text-align: left;">Rerun the comparison at <code>"highest"</code> (<a href="../../part1/ch06-numerical-precision/">chapter 6</a>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>assert_close</code> fails at bf16 tolerance on a few percent of elements</td>
+<td style="text-align: left;">One side is float32 (quantization), or the failing elements are near zero</td>
+<td style="text-align: left;">The peak-relative error is far above about 3%, or the mismatches cluster on one index</td>
+<td style="text-align: left;">Compare like with like; read <code>peak_rel</code> and the worst index</td>
+</tr>
+<tr>
+<td style="text-align: left;">Compiled differs from eager in the last bits</td>
+<td style="text-align: left;">Fusion changed the summation order, or <code>allow_excess_precision</code> kept float32 intermediates</td>
+<td style="text-align: left;">The difference is large, or appears for a change classed bit-identical</td>
+<td style="text-align: left;">Check the flag; classify the change</td>
+</tr>
+<tr>
+<td style="text-align: left;">A kernel test passes alone but the model differs slightly</td>
+<td style="text-align: left;">The whole program's layout changes reduction order; "an isolated kernel test is not bit-identity"</td>
+<td style="text-align: left;">The difference grows with depth faster than a clean run's</td>
+<td style="text-align: left;">Label it rounding-order and judge it with the model-level bounds</td>
+</tr>
+<tr>
+<td style="text-align: left;">Loss matches at step 1 and drifts later</td>
+<td style="text-align: left;">Optimizer amplification of round-off (0.004 to 0.37 across seeds after two Adam steps for one debug model)</td>
+<td style="text-align: left;">Step 1 already differs, or the gradient norm differs by a constant factor such as <code>world_size</code></td>
+<td style="text-align: left;">Bound step 1 tightly; compare post-warmup medians</td>
+</tr>
+<tr>
+<td style="text-align: left;">Two runs of the same program differ</td>
+<td style="text-align: left;">TorchTitan's <code>deterministic</code> setting is off by default, and the TorchTPU guide notes non-determinism in accumulation over thousands of elements</td>
+<td style="text-align: left;">They differ with <code>--debug.deterministic</code> and the same seed</td>
+<td style="text-align: left;">Rerun deterministically and read every step from the event file</td>
+</tr>
+<tr>
+<td style="text-align: left;">One greedy token differs, then the rest of the sequence</td>
+<td style="text-align: left;">The reference's top two logprobs were within the tie gap</td>
+<td style="text-align: left;">The reference margin was wide, or the logprob gap exceeds the tolerance on agreeing positions</td>
+<td style="text-align: left;">Apply the tie rule on teacher-forced logits</td>
+</tr>
+<tr>
+<td style="text-align: left;">Everything passes, but the model trains worse</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">A dropped multiply hidden by unit initialization; tied weights untied by <code>.to(device)</code>; a packed batch without segment ids (loss normal, attention across documents); a sliding window off by one; a config override that built the wrong shape</td>
+<td style="text-align: left;">Perturb unit scales, assert tied weights are the same object, assert per-layer patch counts and head counts</td>
+</tr>
+</tbody>
+</table>
+<p>The last row is a list of bugs the onboarding skill's gotchas record as costing a previous port a day or more each. None of them fails a test written without them in mind, which is the argument for the reference-parity test's details: perturbed scales, tied-weight assertions, geometry that exercises every masking path, and a negative control.</p>
+<h2 id="verifying-the-result">Verifying the result<a class="headerlink" href="#verifying-the-result" title="Permanent link">¶</a></h2>
+<p>You have a trustworthy correctness result when a written parity report passes with tolerances you can trace to a published bound or a measurement, and a deliberately injected bug fails the same report. Run the companion first:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>code/ch23_correctness/parity.py<span class="w"> </span>--cpu-smoke<span class="w">        </span><span class="c1"># tolerance arithmetic and every check type</span>
+python<span class="w"> </span>code/ch23_correctness/bisect_demo.py<span class="w"> </span>--cpu-smoke<span class="w">   </span><span class="c1"># inject a bug, find its layer</span>
+pytest<span class="w"> </span>tests/ch23<span class="w"> </span>-q
+</code></pre></div>
+<p>Both scripts end with <code>cpu-smoke: OK</code>, and the tests fail if the clean candidate fails, if the injected bug is not found at its layer, or if the bf16 dilution stops hiding it at block level. Then build the same evidence for your model:</p>
+<ol>
+<li><strong>Write the report before you run it.</strong> For each check: what is compared (logits, loss, each gradient, module rows, greedy tokens, an eval task), the dtype and matmul precision of both sides, the metric (<code>allclose</code>, peak-relative, relative L2, logprob difference, accuracy drop), the bound and where it comes from, and the change's numerics class.</li>
+<li><strong>Run it clean and record the measured numbers next to the bounds.</strong> A bound with no measured margin beside it (the OLMo 2 gradients at <span class="arithmatex">\(1.85 \times 10^{-2}\)</span> against <span class="arithmatex">\(2 \times 10^{-2}\)</span>) is a bound that cannot see a bug.</li>
+<li><strong>Run the negative controls in the same test.</strong> Zeroed and sign-flipped gradients for the reference test; a scaled weight in one layer for the activation rows (as <code>inject_bug</code> does); a schedule change for the loss curve; a scaled LM head for the serving gate. Each must fail.</li>
+<li><strong>On the TPU, run the companion's TPU paths.</strong> <code>python code/ch23_correctness/parity.py</code> compares a block's output and every parameter gradient in float32 under <code>"highest"</code> and in bf16 on both sides; <code>python code/ch23_correctness/bisect_demo.py --bug-layer 7</code> repeats the demo with both candidates on the TPU. Record the numbers they print: your output is the record of how your TorchTPU version and TPU generation behave.</li>
+<li><strong>Wire it into CI on the right hardware</strong>, marked so that it runs where the code runs, and confirm in the CI log that it ran, not that it was skipped.</li>
+</ol>
+<h2 id="worked-problems">Worked problems<a class="headerlink" href="#worked-problems" title="Permanent link">¶</a></h2>
+<p><strong>Problem 1.</strong> A bf16 activation is compared with a bf16 reference at default tolerances. Element A has reference 0.25 and output 0.2504; element B has reference 0.0003 and output 0.0011. The tensor's peak magnitude is 3.2. Compute <code>tol_ratio</code> for each element, say whether <code>allclose</code> passes, and compute the tensor's peak-relative error if B is the largest absolute difference.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The bf16 defaults are rtol 1.6e-2 and atol 1e-5. A: bound <span class="arithmatex">\(10^{-5} + 0.016 \times 0.25 = 4.01 \times 10^{-3}\)</span>, difference <span class="arithmatex">\(4 \times 10^{-4}\)</span>, ratio 0.0998: passes. B: bound <span class="arithmatex">\(10^{-5} + 0.016 \times 0.0003 = 1.48 \times 10^{-5}\)</span>, difference <span class="arithmatex">\(8 \times 10^{-4}\)</span>, ratio 54: fails, so <code>allclose</code> fails. The peak-relative error is <span class="arithmatex">\(8 \times 10^{-4} / 3.2 = 2.5 \times 10^{-4}\)</span>, or 0.025%. One failing near-zero element with a tiny peak-relative error is the pattern of rounding, not of a bug; if this is like with like, check whether the failing elements are few and near zero, and whether the comparison should have been done at "highest" in float32 instead.</p>
+</details>
+<p><strong>Problem 2.</strong> <code>assert_close</code> on a float32 model's logits, TPU at default precision against CPU float32, reports: mismatched elements 38%, greatest absolute difference 0.021, greatest relative difference 4.1. A second model reports: mismatched elements 0.4%, greatest absolute difference 3.7 at index (0, 17). Which one more likely holds a bug, and what is your next step for each?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The first is the signature of precision: a large fraction of small differences, at the scale (about <span class="arithmatex">\(10^{-2}\)</span>) that one bf16 pass produces, with a huge relative difference that only means some reference logit was near zero. Rerun it at <code>"highest"</code>; if the difference drops to about <span class="arithmatex">\(10^{-6}\)</span> (the onboarding skill's experience), the precision mode explained it. The second is the signature of a bug: few elements, one large difference, and an index to look at. Capture activations on both sides and find the first divergent layer; a logit 3.7 away at one vocabulary position suggests something position- or index-specific, such as a wrong embedding row, a mask, or a tied head that is no longer tied.</p>
+</details>
+<p><strong>Problem 3.</strong> A model has 33 captured rows in a like-with-like float32 comparison, and the first failing row is 20. List the rows that <code>bisect_layers</code> probes and the number of capture runs. Then explain why the same search over the bf16-against-float32 rows of <code>bisect_demo.py</code> would be unsafe.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The first failing row starts somewhere in 0 to 32. Probe 16 passes, so it is in 17 to 32; probe 24 fails, so 17 to 24 (24 itself may be the first failure); probe 20 fails, so 17 to 20; probe 18 passes, so 19 to 20; probe 19 passes, so the answer is 20. Five runs instead of 33; <code>bisect_layers(lambda i: i &gt;= 20, 33, probes)</code> returns 20 with probes <code>[16, 24, 20, 18, 19]</code>. The search assumes every row after the first failure also fails. In the bf16 comparison the bug reads 10.2% at <code>fc1</code> but 3.9% at the block's output and 2.9% to 3.7% downstream, all under the 5% bound, so a probe after the bug can pass and send the search to the wrong half. With a loose cross-dtype tolerance, capture every row and take the first breach in execution order.</p>
+</details>
+<p><strong>Problem 4.</strong> A pull request ports a dense model and asserts its gradients with <code>torch.testing.assert_close(g, g_ref, atol=8e-2, rtol=2e-2)</code> at default matmul precision, citing a previous port that used the same numbers. The test passes. Judge the test and propose the replacement, including what you would put in the pull request.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The test cannot reject a common bug: an elementwise atol of 0.08 accepts any gradient tensor whose entries are all below 0.08 in magnitude, including one that is zeroed or sign-flipped (the onboarding skill names this exact bound as one not to copy). Replace it with a relative L2 bound per gradient tensor, <span class="arithmatex">\(\lVert g - g_\text{ref} \rVert / \lVert g_\text{ref} \rVert\)</span>, with an absolute floor only for tensors whose reference norm is below <span class="arithmatex">\(10^{-4}\)</span>. Run the test under <code>torch.set_float32_matmul_precision("highest")</code> (restored in <code>tearDown</code>) so the bound can be <span class="arithmatex">\(10^{-4}\)</span> instead of <span class="arithmatex">\(2 \times 10^{-2}\)</span>, scoping default precision to any op that rejects HIGHEST. Add the negative control in the same test: zeroed and sign-flipped reference gradients must fail. In the pull request, record each bound with the measured error beside it.</p>
+</details>
+<p><strong>Problem 5.</strong> A serving parity run reports, for one prompt, a token disagreement at position 9 where the reference's top-1 minus top-2 logprob margin is 0.004. The RMS logprob difference on agreeing positions is (a) 0.003, or (b) 0.03. With <code>max_tie_gap = 0.05</code>, decide the verdict in each case and explain what (b) suggests.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The tie gap is <span class="arithmatex">\(\max(10^{-3}, 2 \times \text{RMS})\)</span>. (a) Tie gap 0.006; the margin 0.004 is under it, so the flip counts as rounding, comparison of that prompt stops there, and the gate can pass if the other checks do. (b) Tie gap 0.06, which excuses the flip, but 0.06 exceeds <code>max_tie_gap = 0.05</code>, so the gate fails on the noise check. Logprobs that differ by 0.03 RMS on positions where the tokens agree are not rounding noise between two correct builds (the gate's clean bf16 smoke run had a largest difference of 0.0148); a systematic error such as a scaled LM head or a wrong softmax temperature inflates the noise, and a tie gap that wide would excuse real mismatches. Bisect the model before shipping.</p>
+</details>
+<p><strong>Problem 6.</strong> A quantization change is evaluated on <code>mmlu_pro</code>. The baseline scored 62.0% with a standard error of 1.2 points; the run scored 60.1% with a standard error of 1.3 points. Does <code>check_regression.py --mode eval</code> pass it at the default tolerance? Would it pass if neither side recorded a standard error? Is passing enough to ship?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The drop is 1.9 points. With both standard errors, the allowed drop is <span class="arithmatex">\(\max(1.5, 1.645 \sqrt{1.2^2 + 1.3^2}) = \max(1.5, 1.645 \times 1.769) = 2.91\)</span> points, so it passes. With neither, the flat 1.5-point tolerance applies and a 1.9-point drop fails. Passing says the drop is within what two runs of the same model could show at 95% one-sided confidence; it does not say the model is unchanged. Before shipping, also require the cheaper gates: greedy-token and logprob parity with the tie rule against the unquantized model, so that a broken kernel is not hidden inside evaluation noise, and the before-and-after evaluation on the same machine that the coding guidance asks for.</p>
+</details>
+<p><strong>Problem 7.</strong> Critique this CI gate for a new fused attention kernel: a test class derived from <code>unittest.TestCase</code> with <code>@skipUnless(tpu_present())</code>; it runs a 2-layer model on random inputs at default precision and asserts <code>allclose(logits, ref_logits, atol=1e-1)</code>; the PR description says "parity test added, CI green".</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Four problems. (1) It may never run: in TorchTitan's CI a plain <code>TestCase</code> with a TPU-detecting skip is classified onto the CPU shard and skips on every run, green; derive from the device-test base class and confirm in the log that the test executed. (2) An end-to-end logits check can pass a broken layer, because residual connections dilute a layer's error (a 10% <code>fc1</code> fault reads under 4% at the block's output in this chapter's demo); compare the kernel's own output, or module rows, against the path it replaces. (3) There is no negative control: disable the kernel's distinguishing feature (the mask, the cap, the window) and assert that the output moves, or the test cannot tell a kernel that ignores the feature from one that implements it. (4) The bound has no source and no measured error beside it; at default precision the comparison measures about <span class="arithmatex">\(10^{-2}\)</span> anyway. Run at <code>"highest"</code> where the op allows it, state the bound, record the measured error, and write "parity test added" as "bounds X, measured Y, control Z".</p>
+</details>
+<h3 id="quick-questions">Quick questions<a class="headerlink" href="#quick-questions" title="Permanent link">¶</a></h3>
+<ol>
+<li>Name the four levels of agreement a TPU result can owe its reference, and give a change that owes each one.</li>
+<li>Why does a reference-parity test perturb unit-initialized parameters, and what does <code>Module.to(device)</code> do to tied weights?</li>
+<li>What does a comparison at default matmul precision measure, according to the onboarding skill, and how does <code>"highest"</code> change that?</li>
+<li>Why are gradients bounded by relative L2 per tensor rather than by an elementwise <code>atol</code>?</li>
+<li>What is peak-relative error, what bound does <code>compare_parity.py</code> use for a bf16 candidate against an fp32 reference, and what measurement justifies it?</li>
+<li>Why can an end-to-end check pass a broken layer, and which row should you open first when several fail?</li>
+<li>When is binary search over layers valid, and when must you capture every row?</li>
+<li>How is the serving tie gap computed, and why does the gate also fail when the tie gap is too large?</li>
+</ol>
+<h2 id="key-takeaways">Key takeaways<a class="headerlink" href="#key-takeaways" title="Permanent link">¶</a></h2>
+<ul>
+<li>State the level of agreement before you check: bitwise for changes that cannot alter the math, a dtype tolerance for rounding changes, statistics for training curves and sampling, task metrics for changes that alter the model on purpose.</li>
+<li>The reference must be independent of the code under test and compared like with like; run reference-parity tests at <code>"highest"</code>, where the comparison measures about <span class="arithmatex">\(10^{-6}\)</span> instead of <span class="arithmatex">\(10^{-2}\)</span>.</li>
+<li>Take tolerances from the dtype (<code>assert_close</code> defaults), the operation (bounds scaled by <span class="arithmatex">\(|A||B|\)</span> for contractions), the metric (relative L2 for gradients, peak-relative for cross-dtype rows) and a measured clean run, and record the measured error next to every bound.</li>
+<li>Error accumulates with depth in a clean run, and residual connections dilute a layer's bug; capture module rows and open the first breach in execution order. Bisect only with a tight like-with-like comparison.</li>
+<li>Bound training step 1 tightly; judge later steps against measured drift or post-warmup medians, and demand bit equality only for determinism repeats.</li>
+<li>Serving parity is greedy tokens, logprobs with a measured tie gap, and an accuracy gate of <span class="arithmatex">\(\max(1.5\text{pp}, 1.645 \sqrt{se_b^2 + se_r^2})\)</span>.</li>
+<li>A gate that cannot fail proves nothing: put a negative control in every parity test, and confirm in CI that the test ran on hardware that exercises the code.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/main/docs/numerical_precision.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Manage numerical precision in TorchTPU</a>: the CPU-against-TPU parity procedure, default tolerances, reading <code>assert_close</code> reports, matmul precision defaults</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/torchtitan/experiments/tpu/.claude/skills/tpu_model_onboarding/SKILL.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Model onboarding (TPU lane)</a>: TorchTitan's onboarding skill, with numerics classes, determinism and multi-step drift figures</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/torchtitan/experiments/tpu/.claude/skills/tpu_model_onboarding/references/tests.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Tests: what to write, what not to, and the one that matters</a>: the reference-parity test, its bounds, negative controls and golden dumps</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/torchtitan/experiments/tpu/.claude/skills/tpu_model_onboarding/references/gotchas.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Gotchas</a>: unit-initialized scales, tied weights, packed batches, CI shard classification</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/torchtitan/experiments/tpu/.claude/skills/tpu_model_onboarding/references/pr_template.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">The PR description is the onboarding record</a>: bounds and measured errors recorded in the pull request</li>
+<li><a href="https://github.com/google-pytorch/torchtitan/blob/main/.claude/skills/numerics_debugging/SKILL.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Numerics Debugging (DebugMode-based)</a>: per-op activation capture and diffing between two TorchTitan runs</li>
+<li><a href="https://github.com/google-pytorch/torchtitan?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTitan</a>: <code>DebugConfig</code> seed and determinism settings</li>
+<li><a href="https://github.com/google-pytorch/tpu-agent-suite/blob/main/package/scripts/tpu-model-onboarding/compare_parity.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco"><code>compare_parity.py</code></a>: the TPU Agent Suite's parity verdicts, peak-relative metric and tie rule</li>
+<li><a href="https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/developers_guide/testing_and_ci/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Testing &amp; CI Guide</a>: vLLM-TorchTPU pytest markers and CI lanes</li>
+<li><a href="https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/developers_guide/coding_guidance/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">vllm-torchtpu Coding Guidance</a>: rules for regression tests, hardware coverage and evaluations</li>
+<li><a href="https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/developers_guide/benchmarking/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Benchmarking &amp; Evaluation Guide</a>: <code>check_regression.py --mode eval</code> and the combined standard error test</li>
+<li><a href="https://pytorch.org/blog/introducing-torchtpu/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Introducing TorchTPU</a>: Hugging Face model validation against a GPU baseline</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/main/docs/case_studies_flux.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">FLUX optimization</a>: bitwise and <code>assert_close</code> checks during optimization</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/main/docs/case_studies_fsdp.md?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">FSDP best practices</a>: parity against an unsharded reference before scaling</li>
+<li><a href="https://docs.pytorch.org/docs/stable/testing.html?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">torch.testing</a>: <code>assert_close</code> and its default tolerances</li>
+<li><a href="https://dev.to/gde/torchtpu-performance-execution-modes-xprof-and-pallas-kernels-5995?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU Performance: Execution Modes, XProf and Pallas Kernels</a></li>
+<li><a href="https://dev.to/gde/vllm-and-sglang-on-tpu-production-serving-with-llm-d-10-57li?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">vLLM and SGLang on TPU: Production Serving with llm-d 1.0</a></li>
+<li><a href="https://dev.to/gde/tpu-agent-suite-onboard-profile-and-tune-pytorch-on-cloud-tpu-49ih?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TPU Agent Suite: Onboard, Profile and Tune PyTorch on Cloud TPU</a></li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-sprint-26h4?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">torchtpu-sprint-26h4</a>: sample code for the posts above, including the serving parity gate</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/ch23_correctness?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Companion code for this chapter</a></li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../" class="md-footer__link md-footer__link--prev" aria-label="Previous: Part VI Trust your results">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Part VI Trust your results
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ch24-performance-evidence/" class="md-footer__link md-footer__link--next" aria-label="Next: Performance you can defend: benchmarks, MFU, SLOs">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Performance you can defend: benchmarks, MFU, SLOs
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.highlight", "search.suggest", "content.code.copy", "content.tabs.link", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>

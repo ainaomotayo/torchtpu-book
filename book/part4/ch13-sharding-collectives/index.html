@@ -1,0 +1,6547 @@
+<!DOCTYPE html><html lang="en" class="no-js"><head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="A book on moving PyTorch models to Cloud TPU with TorchTPU, then profiling, optimizing, training and serving them, and checking that the results are correct.">
+      
+      
+      
+        <link rel="canonical" href="https://ainaomotayo.github.io/torchtpu-book/book/part4/ch13-sharding-collectives/">
+      
+      
+        <link rel="prev" href="../">
+      
+      
+        <link rel="next" href="../ch14-fsdp-torchtitan/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Sharding, meshes and collectives - TorchTPU Book</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../../stylesheets/book.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <link href="../../../assets/stylesheets/glightbox.min.css" rel="stylesheet"><script src="../../../assets/javascripts/glightbox.min.js"></script><style id="glightbox-style">
+            html.glightbox-open { overflow: initial; height: 100%; }
+            .gslide-title { margin-top: 0px; user-select: text; }
+            .gslide-desc { color: #666; user-select: text; }
+            .gslide-image img { background: white; }
+            .gscrollbar-fixer { padding-right: 15px; }
+            .gdesc-inner { font-size: 0.75rem; }
+            body[data-md-color-scheme="slate"] .gdesc-inner { background: var(--md-default-bg-color); }
+            body[data-md-color-scheme="slate"] .gslide-title { color: var(--md-default-fg-color); }
+            body[data-md-color-scheme="slate"] .gslide-desc { color: var(--md-default-fg-color); }
+        </style></head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#sharding-meshes-and-collectives" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../../.." title="TorchTPU Book" class="md-header__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"></path></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            TorchTPU Book
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Sharding, meshes and collectives
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to light mode" type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_1" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m14.3 16-.7-2h-3.2l-.7 2H7.8L11 7h2l3.2 9zM20 8.69V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12zm-9.15 3.96h2.3L12 9z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to dark mode" type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_2" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"></path></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="indigo" aria-label="Switch to system preference" type="radio" name="__palette" id="__palette_2">
+    
+      <label class="md-header__button md-icon" title="Switch to system preference" for="__palette_0" hidden="">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 2c-1.82 0-3.53.5-5 1.35C8 5.08 10 8.3 10 12s-2 6.92-5 8.65C6.47 21.5 8.18 22 10 22a10 10 0 0 0 10-10A10 10 0 0 0 10 2"></path></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required="">
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"></path></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"></path></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix="">
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Book
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../guides/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Guides
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../cheatsheets/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Cheatsheets
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../../code/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Code
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../.." title="TorchTPU Book" class="md-nav__button md-logo" aria-label="TorchTPU Book" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"></path></svg>
+
+    </a>
+    TorchTPU Book
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ainaomotayo/torchtpu-book" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"></path></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix="">
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Book
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2" id="__nav_2_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Book
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ch00-how-to-read/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How to read this book
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part1/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part I Foundations
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_3" id="__nav_2_3_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part I Foundations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch01-tpu-hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware for PyTorch engineers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch02-rooflines/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Rooflines and arithmetic intensity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch03-torchtpu-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack and the CUDA translation table
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch04-execution-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution model: eager modes, deferred ops, torch.compile
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch05-memory-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Memory model, storage and views
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch06-numerical-precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Numerical precision and the MXU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part1/ch07-dynamic-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dynamic shapes and recompilation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part2/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part II Run
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_4" id="__nav_2_4_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part II Run
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch08-capacity-and-install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting capacity and installing: VM and GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part2/ch09-porting-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting a model, including Hugging Face Transformers and Diffusers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part3/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part III Profile and optimize
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_5" id="__nav_2_5_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part III Profile and optimize
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch10-profiling-xprof/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling with XProf
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch11-optimization-playbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The optimization playbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part3/ch12-pallas-kernels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom kernels with Pallas
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_6" checked="">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part IV Train at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_6" id="__nav_2_6_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part IV Train at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharding, meshes and collectives
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sharding, meshes and collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-shard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why shard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meshes-and-placements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshes and placements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-torchtpu-runs-a-collective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How TorchTPU runs a collective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-four-collectives-and-what-they-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The four collectives and what they cost
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The four collectives and what they cost">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#all-gather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-gather
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reduce-scatter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reduce-scatter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-reduce" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-reduce
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-to-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-to-all
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#latency-many-axes-and-what-the-model-leaves-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Latency, many axes, and what the model leaves out
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-parallelism-uses-which-collective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which parallelism uses which collective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laying-out-the-mesh-ici-and-dcn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Laying out the mesh: ICI and DCN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overlapping-communication-with-compute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overlapping communication with compute
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#launching-on-one-host-or-many" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Launching on one host or many
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch14-fsdp-torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP and TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch15-rl-with-ray/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reinforcement learning with Ray
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ch16-case-study-training/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B training
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_7">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part5/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part V Serve at scale
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_7" id="__nav_2_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part V Serve at scale
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch17-inference-math/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference math: prefill, decode, KV cache
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch18-vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch19-sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch20-llm-d-architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d 1.0 on GKE: routing, disaggregation, KV management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch21-operating-llm-d/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operating llm-d: autoscaling, rollouts, observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part5/ch22-case-study-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Case study: Muse Glimmer 30B inference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_8">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part6/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VI Trust your results
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_8" id="__nav_2_8_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VI Trust your results
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch23-correctness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness: parity gates and numerical checks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part6/ch24-performance-evidence/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Performance you can defend: benchmarks, MFU, SLOs
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_9">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../part7/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Part VII Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_2_9" id="__nav_2_9_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Part VII Extending the stack
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch25-extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack: ATen lowerings, patch registry, plugins
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../part7/ch26-agent-workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent-driven workflows with the TPU Agent Suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+          
+          
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_10">
+        
+          
+          <label class="md-nav__link" for="__nav_2_10" id="__nav_2_10_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Appendix
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Appendix
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/conclusions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conclusions and further reading
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../appendix/production-readiness-checklist/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Production readiness checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../guides/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guides
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3" id="__nav_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Guides
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Setup
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Setup
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-a-vm/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Install TorchTPU on a TPU VM
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/install-on-gke/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Porting
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Porting
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-hugging-face-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a Hugging Face model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/port-a-custom-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Port a custom model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_4">
+        
+          
+          <label class="md-nav__link" for="__nav_3_4" id="__nav_3_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Profiling
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/capture-and-read-an-xprof-trace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Capture and read an XProf trace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_5">
+        
+          
+          <label class="md-nav__link" for="__nav_3_5" id="__nav_3_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Kernels
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Kernels
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/write-a-pallas-kernel/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Write a Pallas kernel
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_6">
+        
+          
+          <label class="md-nav__link" for="__nav_3_6" id="__nav_3_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Training
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Training
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/run-torchtitan-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run TorchTitan on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/fsdp-on-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FSDP on TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/ray-on-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Ray on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7">
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Serving
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v6e-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v6e
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-v7x-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vLLM-TorchTPU recipes for TPU v7x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-kubernetes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Run vLLM-TorchTPU on GKE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-offline-inference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Offline inference with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Choose a parallelism layout for vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-quantization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quantize weights and KV cache in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-speculative-decoding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Speculative decoding in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-multihost/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve across several TPU hosts with vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-disaggregated-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Disaggregate prefill and decode in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-compilation-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Keep compiled programs across restarts in vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark vLLM-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/vllm-profiling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling serving
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve a first model with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/serving/sglang-agentic-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serve agents with SGLang-TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8" id="__nav_3_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    llm-d
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/quickstart-gke-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d quickstart on GKE TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_2">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_2" id="__nav_3_8_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Well-lit paths
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Well-lit paths
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/optimized-baseline/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Optimized baseline on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/precise-prefix-cache-routing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precise prefix-cache routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/p2p-prefix-cache-sharing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P2P prefix-cache sharing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/tiered-prefix-cache/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tiered prefix cache on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/pd-disaggregation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    P/D disaggregation on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/wide-expert-parallelism/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wide expert parallelism
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/predicted-latency/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Predicted-latency routing on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/multimodal-and-omni/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multimodal and omni models on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/responses-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Stateful Responses API on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/model-recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d model recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_8_3">
+        
+          
+          <label class="md-nav__link" for="__nav_3_8_3" id="__nav_3_8_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_3_8_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_8_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/autoscaling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Autoscale an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/batch-serving/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Batch and async serving on llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/rollouts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roll out changes to an llm-d pool
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cut llm-d pod startup on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/traffic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Manage llm-d traffic and tenants
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observe an llm-d deployment on TPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Validate an llm-d deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/llm-d/integrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Put an AI gateway in front of llm-d
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_9">
+        
+          
+          <label class="md-nav__link" for="__nav_3_9" id="__nav_3_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Correctness and evidence
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Correctness and evidence
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/parity-check-a-port/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Parity-check a port
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../guides/benchmark-a-training-run/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmark a training run
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../reference/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_4" id="__nav_4_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/torch-tpu-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch.tpu API matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/environment-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Environment variables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/hardware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TPU hardware generations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/cuda-to-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CUDA to TorchTPU
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/supported-models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Supported models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/llm-d-providers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    llm-d infrastructure providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../reference/roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cheatsheets
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5" id="__nav_5_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Cheatsheets
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_2">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../cheatsheets/golden/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Golden cheatsheet
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_5_2" id="__nav_5_2_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Golden cheatsheet
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The TorchTPU stack at a glance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/fundamentals/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Fundamentals
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/how-it-works/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it works
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/diagnosis-and-evaluation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagnosis and evaluation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/extending-the-stack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Extending the stack
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/golden/reference-tables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reference tables
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_3">
+        
+          
+          <label class="md-nav__link" for="__nav_5_3" id="__nav_5_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Repositories
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Repositories
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torch-tpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torch_tpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/vllm-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    vllm-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/sglang-torchtpu/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    sglang-torchtpu
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/torchtitan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    torchtitan
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/repos/tpu-agent-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    tpu-agent-suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5_4">
+        
+          
+          <label class="md-nav__link" for="__nav_5_4" id="__nav_5_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_5_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Quick reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/execution-and-recompiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution and recompiles
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/precision/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Precision
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/collectives/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Collectives
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/serving-flags/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving flags
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../cheatsheets/quick/profiling-steps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Profiling steps
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6">
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../../code/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Code
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Code
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix="">
+            
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc">
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix="">
+      
+        <li class="md-nav__item">
+  <a href="#what-this-chapter-covers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What this chapter covers
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#why-shard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why shard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#meshes-and-placements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Meshes and placements
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-torchtpu-runs-a-collective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How TorchTPU runs a collective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-four-collectives-and-what-they-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The four collectives and what they cost
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="The four collectives and what they cost">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#all-gather" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-gather
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#reduce-scatter" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reduce-scatter
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-reduce" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-reduce
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#all-to-all" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        All-to-all
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#latency-many-axes-and-what-the-model-leaves-out" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Latency, many axes, and what the model leaves out
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#which-parallelism-uses-which-collective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Which parallelism uses which collective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#laying-out-the-mesh-ici-and-dcn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Laying out the mesh: ICI and DCN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#overlapping-communication-with-compute" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Overlapping communication with compute
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#launching-on-one-host-or-many" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Launching on one host or many
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#failure-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Failure modes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#verifying-the-result" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying the result
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#worked-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Worked problems
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Worked problems">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#quick-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Quick questions
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-takeaways" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key takeaways
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="sharding-meshes-and-collectives">Sharding, meshes and collectives<a class="headerlink" href="#sharding-meshes-and-collectives" title="Permanent link">¶</a></h1>
+<div class="chapter-opener" markdown="0">
+<span class="chapter-minutes">35 min read</span>
+</div>
+
+<p><strong>Prerequisites:</strong> <a href="../../part1/ch01-tpu-hardware/">TPU hardware for PyTorch engineers</a>, <a href="../../part1/ch02-rooflines/">Rooflines and arithmetic intensity</a>, <a href="../../part3/ch10-profiling-xprof/">Profiling with XProf</a></p>
+<p>A model that no longer fits on one TPU device, or that trains too slowly on one, has to be split. PyTorch describes the split with two objects you may already know from GPUs: a <code>DeviceMesh</code>, which arranges the processes on named axes such as <code>dp</code> and <code>tp</code>, and a DTensor placement (<code>Shard</code>, <code>Replicate</code> or <code>Partial</code>), which says how a tensor sits on each axis. Every time a tensor changes placement, the devices exchange data with one of four collectives: all-gather, reduce-scatter, all-reduce or all-to-all. This chapter covers what those collectives do, what each one costs on a TPU's interconnect, how TorchTPU compiles them into the TPU program instead of handing them to a library such as NCCL, and how to lay out a mesh so that the heavy traffic runs on ICI and only the light traffic crosses DCN. You will finish with a cost model you can check against an XProf trace, and a launch recipe for one host or many.</p>
+<h2 id="what-this-chapter-covers">What this chapter covers<a class="headerlink" href="#what-this-chapter-covers" title="Permanent link">¶</a></h2>
+<ul>
+<li><code>DeviceMesh</code>, the DTensor placements <code>Shard</code>, <code>Replicate</code> and <code>Partial</code>, and the collective that moves a tensor from one placement to another.</li>
+<li>How TorchTPU's <code>tpu_dist</code> backend turns a <code>torch.distributed</code> call into a StableHLO collective compiled into the TPU program, and why ranks that run different programs hang.</li>
+<li>Ring cost of all-gather, reduce-scatter, all-reduce and all-to-all from the buffer size, the number of ranks and the ICI or DCN bandwidth, and the point below which hop latency dominates.</li>
+<li>Mesh layout with <code>torch.tpu.distributed.topology_aware_mesh</code>, so that the most communication-heavy dimension stays on ICI, and multi-process launches on one host or several.</li>
+<li>Checking a collective's duration in an XProf trace, and a job's scaling efficiency, against the cost model.</li>
+</ul>
+<h2 id="why-shard">Why shard<a class="headerlink" href="#why-shard" title="Permanent link">¶</a></h2>
+<p>There are two reasons, and they lead to different layouts.</p>
+<p><strong>Memory.</strong> Training with Adam keeps bf16 parameters and fp32 Adam moments; with gradients not counted, the scaling book's rule of thumb is about 10 bytes per parameter before any activations (<a href="https://jax-ml.github.io/scaling-book/training/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">How to Scale Your Model, "Training"</a>). With chapter 1's capacities, that caps a fully replicated model at about <span class="arithmatex">\(32 \text{ GiB} / 10 \approx 3.4\)</span> billion parameters on a v6e device and <span class="arithmatex">\(96 \text{ GiB} / 10 \approx 10\)</span> billion on a v7x device (half of a 192 GiB chip). Anything larger must shard its parameters and optimizer state, which is what FSDP does.</p>
+<p><strong>Compute.</strong> Even a model that fits trains faster on more devices, as long as each device still has enough work to hide the communication. The scaling book calls the goal strong scaling: throughput that grows in proportion to the number of chips. It gets harder as you add chips, because the communication per device stays the same or grows while the computation per device shrinks. Most of this chapter is about measuring that trade.</p>
+<p>TorchTPU runs one process per TPU device, as PyTorch does on GPUs. On v7x a chip is two devices, so the world size is twice the chip count (<a href="../../part1/ch01-tpu-hardware/">chapter 1</a>).</p>
+<h2 id="meshes-and-placements">Meshes and placements<a class="headerlink" href="#meshes-and-placements" title="Permanent link">¶</a></h2>
+<p>The scaling book writes shardings with named-axis subscripts: <span class="arithmatex">\(A[I_X, J]\)</span> is an array whose first dimension is split across mesh axis <span class="arithmatex">\(X\)</span> and whose second is whole on every device; <span class="arithmatex">\(\{U_X\}\)</span> marks an array whose values are partial sums still to be added across <span class="arithmatex">\(X\)</span> (<a href="https://jax-ml.github.io/scaling-book/sharding/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">How to Scale Your Model, "Sharded Matrices"</a>). PyTorch expresses the same ideas with a <code>DeviceMesh</code> and one placement per mesh dimension:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Scaling book</th>
+<th style="text-align: left;">DTensor placement on mesh axis X</th>
+<th style="text-align: left;">What each rank on X holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><span class="arithmatex">\(A[I_X, J]\)</span></td>
+<td style="text-align: left;"><code>Shard(0)</code></td>
+<td style="text-align: left;">rows <span class="arithmatex">\(I/\lvert X \rvert\)</span> of the array</td>
+</tr>
+<tr>
+<td style="text-align: left;"><span class="arithmatex">\(A[I, J_X]\)</span></td>
+<td style="text-align: left;"><code>Shard(1)</code></td>
+<td style="text-align: left;">columns <span class="arithmatex">\(J/\lvert X \rvert\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;"><span class="arithmatex">\(A[I, J]\)</span></td>
+<td style="text-align: left;"><code>Replicate()</code></td>
+<td style="text-align: left;">the whole array</td>
+</tr>
+<tr>
+<td style="text-align: left;"><span class="arithmatex">\(A[I, J]\{U_X\}\)</span></td>
+<td style="text-align: left;"><code>Partial()</code></td>
+<td style="text-align: left;">a full-size array whose sum over X is the true value</td>
+</tr>
+</tbody>
+</table>
+<p>A two-dimensional mesh takes one placement per dimension. On a mesh <code>("dp", "tp")</code>, placements <code>[Shard(0), Replicate()]</code> split the rows across <code>dp</code> and repeat them on every rank of <code>tp</code>.</p>
+<p><strong>Changing placement is a collective.</strong> Each redistribution between two placements costs one specific collective. The companion demo runs every case on a CPU mesh and records what PyTorch issued with <code>CommDebugMode</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Redistribution</th>
+<th style="text-align: left;">Collective</th>
+<th style="text-align: left;">Scaling book</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>Shard(0)</code> to <code>Replicate()</code></td>
+<td style="text-align: left;">all-gather</td>
+<td style="text-align: left;">removes a subscript: <span class="arithmatex">\([I_X] \to [I]\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Replicate()</code> to <code>Shard(0)</code></td>
+<td style="text-align: left;">none, each rank keeps its slice</td>
+<td style="text-align: left;">adds a subscript for free</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Partial()</code> to <code>Shard(0)</code></td>
+<td style="text-align: left;">reduce-scatter</td>
+<td style="text-align: left;"><span class="arithmatex">\([I]\{U_X\} \to [I_X]\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Partial()</code> to <code>Replicate()</code></td>
+<td style="text-align: left;">all-reduce</td>
+<td style="text-align: left;"><span class="arithmatex">\([I]\{U_X\} \to [I]\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>Shard(0)</code> to <code>Shard(1)</code></td>
+<td style="text-align: left;">all-to-all</td>
+<td style="text-align: left;">moves a subscript: <span class="arithmatex">\([I_X, J] \to [I, J_X]\)</span></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Where the partial sums come from.</strong> The scaling book reduces sharded matrix multiplication to four cases, and they tell you when each collective appears. If neither input is sharded on the contracted dimension, the local products are already the answer and nothing moves. If one input is sharded on it, you usually all-gather that input first. If both are sharded on it along the same axis, each rank's product is a partial sum: <code>Partial()</code>, finished by an all-reduce or, more cheaply, a reduce-scatter that leaves the result sharded. And two inputs sharded on non-contracted dimensions along the same axis must have one of them all-gathered first. In backward, the roles swap: the gradient of an all-gather is a reduce-scatter and the other way round, which is why FSDP's forward all-gathers become backward reduce-scatters.</p>
+<p><strong>Building the mesh.</strong> A <code>DeviceMesh</code> is built from a tensor of global ranks whose shape is the mesh shape. The ranks along the last dimension form the innermost groups:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch.distributed.device_mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeviceMesh</span>
+
+<span class="c1"># 4 ranks; on a TPU, take the rank tensor from topology_aware_mesh (below) instead</span>
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">DeviceMesh</span><span class="p">(</span><span class="s2">"cpu"</span><span class="p">,</span> <span class="n">mesh</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">mesh_dim_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"dp"</span><span class="p">,</span> <span class="s2">"tp"</span><span class="p">))</span>
+<span class="n">tp_mesh</span><span class="p">,</span> <span class="n">dp_mesh</span> <span class="o">=</span> <span class="n">mesh</span><span class="p">[</span><span class="s2">"tp"</span><span class="p">],</span> <span class="n">mesh</span><span class="p">[</span><span class="s2">"dp"</span><span class="p">]</span>     <span class="c1"># one process group per dimension</span>
+</code></pre></div>
+<p>The CPU demo prints the groups this creates: rank 0's <code>tp</code> group is ranks <code>[0, 1]</code> and its <code>dp</code> group is ranks <code>[0, 2]</code>. Which physical devices those ranks are is the question of the section on mesh layout below.</p>
+<div class="admonition warning">
+<p class="admonition-title">Uneven shards</p>
+<p>TorchTPU replaces <code>DTensor.from_local</code> with a wrapper that warns when you omit the global <code>shape</code> and <code>stride</code>: "Unevenly sharded tensors across ranks may cause collectives to hang or error out." Pass both whenever local shapes can differ. The FSDP guide's matching advice is to make sharded dimensions divisible by the mesh size.</p>
+</div>
+<h2 id="how-torchtpu-runs-a-collective">How TorchTPU runs a collective<a class="headerlink" href="#how-torchtpu-runs-a-collective" title="Permanent link">¶</a></h2>
+<p>TorchTPU implements distributed communication as a PyTorch process-group backend (a <code>c10d::Backend</code>, <code>ProcessGroupTpu</code> in the C++ source) registered under the name <code>"tpu_dist"</code>. On a GPU you write <code>backend="nccl"</code>; here you write <code>backend="tpu_dist"</code>, and DTensor, DDP, FSDPv2 and SimpleFSDP work directly on top of it. The backend implements all-reduce, broadcast, all-gather, gather, scatter, reduce-scatter, both all-to-all variants, barrier and point-to-point send and receive.</p>
+<p>What happens underneath is different from NCCL. There is no separate communication library. The backend lowers each collective into a StableHLO collective operation (<code>stablehlo.all_reduce</code>, <code>stablehlo.all_gather</code>, <code>stablehlo.reduce_scatter</code>, <code>stablehlo.all_to_all</code>), and XLA compiles it into the TPU executable, which drives the ICI links itself.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/collective-lowering.png" data-desc-position="bottom"><img alt="Two dashed regions, one above the other. The top amber region, Rank process, holds three blocks in a row joined by arrows from left to right: DTensor, FSDP, DDP (amber), torch.distributed (amber) and tpu_dist backend (blue). One arrow runs straight down from tpu_dist backend, labelled replica_groups on its right, into the bottom blue region, TPU device, to a gray StableHLO collective block at the right; from it arrows run from right to left to a blue XLA executable block and on to a purple ICI links block." src="../../../assets/ch13/collective-lowering.png"></a></p>
+<p><em>Follow the one arrow that crosses between the regions: what reaches the TPU is a StableHLO op carrying every subgroup's membership, not a call into a communication library.</em></p>
+<p>TorchTPU's distributed guide lists three consequences of compiling collectives:</p>
+<ol>
+<li><strong>The topology must be known before initialization.</strong> A GPU process can inspect all GPUs on its host, pick <code>cuda:{local_rank}</code> and only then call <code>init_process_group()</code>. A TPU worker is bound to one device and cannot see the rest, so the environment must describe the slice before the runtime starts: its physical mesh (<code>TORCH_TPU_TOPOLOGY</code>), one <code>host:port</code> per device used to build the ICI mesh (<code>TORCH_TPU_SLICEBUILDER_ADDRESSES</code>), and the number of devices (<code>WORLD_SIZE</code>). The launch section below shows how these are filled in.</li>
+<li><strong>Subgroups become global replica groups.</strong> <code>dist.all_reduce(x, group=g)</code> hands the backend only the subgroup this rank belongs to, but <code>stablehlo.all_reduce</code> needs every subgroup in the job, as <code>replica_groups</code>. The <code>tpu_dist</code> backend exchanges subgroup membership across all ranks of the default group when it sets up the collective and builds the <code>replica_groups</code> and device assignment XLA needs.</li>
+<li><strong>The compiler expects SPMD; PyTorch allows MPMD.</strong> XLA's collectives assume every rank compiles and runs the same program with matching collectives. A PyTorch program can diverge by rank, through <code>if dist.get_rank() == 0:</code> or a dimension that does not divide evenly. If two ranks run different StableHLO modules that contain collectives, their synchronization flags or buffer offsets can mismatch, and the guide's words for the result are "runtime deadlocks or memory corruption".</li>
+</ol>
+<p><strong>Skinny collectives, and the two ways to fuse them.</strong> To make divergent ranks safe by default, TorchTPU runs every collective as a <em>skinny collective</em>: graph breaks around it, so it compiles into a small StableHLO module of its own. That is safe, and it prevents XLA from overlapping the collective with the computation around it. Two opt-ins remove the breaks:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Mode</th>
+<th style="text-align: left;">How to turn it on</th>
+<th style="text-align: left;">What it does</th>
+<th style="text-align: left;">Use it for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Skinny collectives</td>
+<td style="text-align: left;">default</td>
+<td style="text-align: left;">each collective in its own module</td>
+<td style="text-align: left;">correctness first; rank-dependent code</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>@torch.tpu.distributed.spmd_safe</code></td>
+<td style="text-align: left;">decorate a function</td>
+<td style="text-align: left;">collectives inside it are fused with the surrounding compute into one module</td>
+<td style="text-align: left;">a training step you know runs identically on every rank</td>
+</tr>
+<tr>
+<td style="text-align: left;">Compilation handshake</td>
+<td style="text-align: left;"><code>TORCH_TPU_SPMD_HANDSHAKE_STAGE=COMPILE_STAGE</code> or <code>DISPATCH_STAGE</code> (default <code>OFF</code>)</td>
+<td style="text-align: left;">under <code>torch.compile</code>, ranks compare their graphs and fuse collectives only if they match</td>
+<td style="text-align: left;">fusion in <code>torch.compile</code> with a guard against divergence</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.distributed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dist</span>
+
+<span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">spmd_safe</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">spmd_train_step</span><span class="p">(</span><span class="n">x</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">,</span> <span class="n">weight</span><span class="p">:</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">torch</span><span class="o">.</span><span class="n">Tensor</span><span class="p">:</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">weight</span>
+    <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">out</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">AVG</span><span class="p">)</span>   <span class="c1"># fused with the matmul: XLA can overlap them</span>
+    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">functional</span><span class="o">.</span><span class="n">silu</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+</code></pre></div>
+<p>The decorator's docstring is strict about its contract: only decorate functions that issue the same TPU operations, collectives included, in the same order and with the same shapes on every rank. It also synchronizes the function's input and output tensors without waiting, so that no operation from outside the function is fused into its graphs.</p>
+<p>The two handshake stages differ in when they check. <code>COMPILE_STAGE</code> compares a fingerprint of each rank's FX graph before compiling and fuses only if all ranks agree; the guide recommends it for ordinary <code>torch.compile</code> jobs where all ranks compile together. It times out if only one rank recompiles, for example after a rank-specific shape change. <code>DISPATCH_STAGE</code> compiles fused, checks agreement every time the executable is dispatched, and if the ranks disagree recompiles with split (skinny) collectives; it costs more per call and survives rank-specific recompiles.</p>
+<h2 id="the-four-collectives-and-what-they-cost">The four collectives and what they cost<a class="headerlink" href="#the-four-collectives-and-what-they-cost" title="Permanent link">¶</a></h2>
+<p>All four collectives run as rings on a TPU axis: each rank talks only to its two neighbours, and data travels hop by hop. The scaling book derives their costs for TPUs; the companion <code>code/ch13_collectives/cost_model.py</code> restates them in PyTorch's terms. Its one function is</p>
+<div class="highlight"><pre><span></span><code><span class="n">collective_time</span><span class="p">(</span><span class="n">kind</span><span class="p">,</span> <span class="n">bytes_</span><span class="p">,</span> <span class="n">n</span><span class="p">,</span> <span class="n">link_bw</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">bidirectional</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">hop_latency</span><span class="o">=</span><span class="mf">0.0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span>
+</code></pre></div>
+<p>with <code>kind</code> one of <code>"all_gather"</code>, <code>"reduce_scatter"</code>, <code>"all_reduce"</code>, <code>"all_to_all"</code> (anything else, or <code>n &lt; 1</code>, raises <code>ValueError</code>). The arguments are chosen to be read off your code and chapter 1's table:</p>
+<ul>
+<li><code>bytes_</code> (<span class="arithmatex">\(V\)</span>) is the largest buffer one rank passes to the call: the gathered output of <code>all_gather_into_tensor</code>, the unreduced input of <code>reduce_scatter_tensor</code>, the tensor of <code>all_reduce</code>, the input of <code>all_to_all_single</code>.</li>
+<li><code>n</code> is the number of ranks on the ring.</li>
+<li><code>link_bw</code> (<span class="arithmatex">\(W\)</span>) is one link in one direction: 45 GB/s on v4 and v5e, 90 GB/s on v5p, v6e and v7x (<a href="../../part1/ch01-tpu-hardware/">chapter 1</a>).</li>
+<li><code>bidirectional=True</code> means a ring with a wraparound link, so every rank sends both ways at once and has <span class="arithmatex">\(2W\)</span> of bandwidth, the scaling book's <span class="arithmatex">\(W_\text{ici}\)</span>. A line of chips without a wraparound link achieves about one direction's worth, <code>bidirectional=False</code>.</li>
+</ul>
+<p>The bandwidth terms:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Collective</th>
+<th style="text-align: left;">Ring with wraparound</th>
+<th style="text-align: left;">One direction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">all-gather</td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V (n-1)}{2 n W}\)</span></td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V (n-1)}{n W}\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;">reduce-scatter</td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V (n-1)}{2 n W}\)</span></td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V (n-1)}{n W}\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;">all-reduce</td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{2 V (n-1)}{2 n W}\)</span></td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{2 V (n-1)}{n W}\)</span></td>
+</tr>
+<tr>
+<td style="text-align: left;">all-to-all</td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V \lfloor n^2/4 \rfloor}{2 n W}\)</span></td>
+<td style="text-align: left;"><span class="arithmatex">\(\dfrac{V (n-1)}{2 W}\)</span></td>
+</tr>
+</tbody>
+</table>
+<h3 id="all-gather">All-gather<a class="headerlink" href="#all-gather" title="Permanent link">¶</a></h3>
+<p>Each rank starts with one shard of <span class="arithmatex">\(V/n\)</span> bytes and must end with all <span class="arithmatex">\(n\)</span>. On a ring, every rank forwards the shard it received in the previous step to its neighbour, so after <span class="arithmatex">\(n - 1\)</span> steps every shard has visited every rank, and every link has carried <span class="arithmatex">\(n - 1\)</span> shards: <span class="arithmatex">\(V(n-1)/n\)</span> bytes. With a wraparound link, half of each shard goes each way round and the load per direction halves.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/ring-all-gather.gif" data-desc-position="bottom"><img alt="An animation in eight frames of an all-gather on four ranks joined in a clockwise ring by purple ICI links: rank 0 top left, rank 1 top right, rank 2 bottom right, rank 3 bottom left. Each rank is a blue dashed box with four slots in a two by two grid, slot j in the same place in every rank. At the top left three numbered steps under All-gather, with the step title and a counter of shards per link to their right; a line or two of text above a legend that reads A shard (white), Empty slot (dashed), Being sent (dashed purple outline), On the link (purple tint), Changed this step (dark ring) and ICI link. Frame 1, Start: rank 0 holds shard A in slot 0, rank 1 B in slot 1, rank 2 C in slot 2, rank 3 D in slot 3, all other slots empty; each rank holds one shard of the array, V/4 bytes; goal: every rank holds all four; per link so far 0 shards. Frames 2 to 7, steps 1 to 3, each a send frame and a store frame: in the send frame each rank's shard is outlined and a copy appears on its outgoing link, ringed (step 1: A, B, C, D out of ranks 0 to 3; step 2: D, A, B, C; step 3: C, D, A, B): each rank sends its own shard, then forwards the shard it just received, and all four links are busy at once; in the store frame the receiver stores the shard in that shard's slot, ringed, and the counter reads 1, 2, then 3 shards. Frame 8, Done after 3 steps: every rank holds A, B, C and D and all three steps are gray; each link carried 3 shards: (n − 1)/n of V; sending half each way round halves the time: T = V(n − 1) / (2nW); per link: 3 shards = 3V/4." src="../../../assets/ch13/ring-all-gather.gif"></a></p>
+<p><em>All four links work in every step; no rank waits for a single sender. That is why the time depends on the bytes per link, not on the number of ranks.</em></p>
+<p>Take the limit of large <span class="arithmatex">\(n\)</span> and the all-gather costs <span class="arithmatex">\(V / W_\text{ici}\)</span>: the scaling book's striking result that the time barely depends on how many devices share the array. For small rings the <span class="arithmatex">\((n-1)/n\)</span> factor matters. The scaling book's own example gathers <code>bf16[2048, 8192]</code> (34 MB) over a v5e axis of 4 chips, which has no wraparound link, and estimates 3 hops of 8.4 MB at 45 GB/s, about 560 µs; <code>collective_time("all_gather", 2048 * 8192 * 2, 4, 45e9, bidirectional=False)</code> gives 559 µs, and the companion tests check it. The scaling book's profile of that case measured 680 µs, about 82% of the model's speed.</p>
+<h3 id="reduce-scatter">Reduce-scatter<a class="headerlink" href="#reduce-scatter" title="Permanent link">¶</a></h3>
+<p>The mirror image. Every rank holds a full-size array of partial sums, and chunk <span class="arithmatex">\(j\)</span> must be summed over all ranks and end on rank <span class="arithmatex">\(j\)</span>. Each step, every rank sends its running sum of one chunk to its neighbour, which adds its own piece. The bytes on each link are the same as an all-gather's, and so is the time; the additions are vector work that overlaps the transfers.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/ring-reduce-scatter.gif" data-desc-position="bottom"><img alt="An animation in eight frames of a reduce-scatter on four ranks joined in a clockwise ring by purple ICI links: rank 0 top left, rank 1 top right, rank 2 bottom right, rank 3 bottom left. Each rank is a blue dashed box holding four chunks in a two by two grid, chunk j in the same place in every rank; at the start rank 0 holds A0 to A3, rank 1 B0 to B3, rank 2 C0 to C3 and rank 3 D0 to D3, all white. At the top left three numbered steps under Reduce-scatter, with the step title and a counter of pieces per link to their right; a line or two of text above a legend that reads A rank's own chunk (white), Running sum (gray), Full sum (green), Being sent (dashed purple outline), On the link (purple tint), Changed this step (dark ring), ICI link and Not kept (dashed). Frame 1, Start: every rank holds 4 chunks of its own partial sum; goal: rank j ends with the full sum of chunk j; per link so far 0 pieces. Frames 2 to 7, steps 1 to 3, each a send frame and an add frame: in the send frame each rank's running sum of one chunk is outlined as being sent and appears on its outgoing link, ringed, for example A3, B0, C1 and D2 in step 1; in the add frame the receiver adds its own piece, the changed chunk is ringed and turns gray, with labels such as D2+A2, then D2+A2+B2, and the counter reads 1, 2, then 3 pieces. After step 3 rank j holds the green full sum Σj: rank j now holds Σj, the full sum of chunk j. Frame 8, Done after 3 steps: rank j keeps only its green Σj (Σ0 on rank 0 to Σ3 on rank 3) and its other slots are dashed; rank j keeps only Σj, the sum of chunk j over all ranks; same traffic as an all-gather, in reverse: T = V(n − 1) / (2nW); per link: 3 pieces = 3V/4." src="../../../assets/ch13/ring-reduce-scatter.gif"></a></p>
+<p><em>Watch one chunk's label grow by one letter per hop: after three hops it has passed through every rank and arrives, complete, at its owner.</em></p>
+<h3 id="all-reduce">All-reduce<a class="headerlink" href="#all-reduce" title="Permanent link">¶</a></h3>
+<p>An all-reduce leaves the full sum on every rank. The ring algorithm is a reduce-scatter followed by an all-gather of the reduced chunks, so it costs exactly twice either one. This is the scaling book's reason for preferring a reduce-scatter whenever the next operation can consume a sharded result: it pays half, and defers the all-gather until (or unless) the full array is needed.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/ring-all-reduce.gif" data-desc-position="bottom"><img alt="An animation in fourteen frames of an all-reduce on four ranks joined in a clockwise ring by purple ICI links: rank 0 top left, rank 1 top right, rank 2 bottom right, rank 3 bottom left. Each rank is a blue dashed box holding four chunks in a two by two grid, chunk j in the same place in every rank; at the start rank 0 holds A0 to A3, rank 1 B0 to B3, rank 2 C0 to C3 and rank 3 D0 to D3, all white. A strip at the top left shows six numbered steps, 1 to 3 under Reduce-scatter and 4 to 6 under All-gather, with completed steps filled gray and the current step filled dark; to its right are the step title and, under it, a counter of pieces per link; a sentence or two under the ranks says what happens in the frame. A legend at the bottom reads A rank's own chunk (white), Running sum (gray), Full sum (green), Being sent (dashed purple outline), On the link (purple tint), Changed this step (dark ring) and ICI link. Frame 1, Start: every rank holds 4 chunks of its own partial sum; goal: every rank ends with the full sum of every chunk; per link so far 0 pieces. Frames 2 to 7, steps 1 to 3 of the reduce-scatter, each a send frame and an add frame: in the send frame each rank's running sum of one chunk is outlined as being sent and appears on its outgoing link, for example A3, B0, C1 and D2 in step 1; in the add frame the receiver adds its own piece, the changed chunk is ringed and turns gray, with labels such as D2+A2, then D2+A2+B2, and the counter reads 1, 2, then 3 pieces. After step 3 rank j holds the green full sum Σj. Frames 8 to 13, steps 4 to 6 of the all-gather: in step 4 rank j forwards Σj; in steps 5 and 6 each rank forwards the full sum it just received (Σ3, Σ0, Σ1, Σ2 out of ranks 0 to 3 in step 5; Σ2, Σ3, Σ0, Σ1 in step 6); in each store frame the full sum overwrites the receiver's old copy of that chunk, ringed, and the counter rises to 4, 5 and 6 pieces. Frame 14, Done after 6 steps: every rank holds Σ0, Σ1, Σ2 and Σ3, all green, and all six steps are filled gray; the text reads 6 pieces per link, twice an all-gather of V; sending half each way halves the time: T = 2V(n − 1) / (2nW); the counter reads per link: 6 pieces = 6V/4." src="../../../assets/ch13/ring-all-reduce.gif"></a></p>
+<p><em>The counter reaches 3 when the reduce-scatter half ends and 6 when the all-gather half ends: an all-reduce is two collectives, and costs two.</em></p>
+<h3 id="all-to-all">All-to-all<a class="headerlink" href="#all-to-all" title="Permanent link">¶</a></h3>
+<p>An all-to-all reshards: rank <span class="arithmatex">\(r\)</span> splits its buffer into <span class="arithmatex">\(n\)</span> pieces and piece <span class="arithmatex">\(j\)</span> goes to rank <span class="arithmatex">\(j\)</span>, so <code>Shard(0)</code> becomes <code>Shard(1)</code>. Nothing is replicated, so no piece has to visit every rank. On a one-way ring each rank forwards what is not its own: 3 pieces in the first step, 2 in the second, 1 in the third.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/ring-all-to-all.gif" data-desc-position="bottom"><img alt="An animation in eight frames of a one-way all-to-all on four ranks joined in a clockwise ring by purple ICI links: rank 0 top left, rank 1 top right, rank 2 bottom right, rank 3 bottom left. Each rank is a blue dashed box with four slots in a two by two grid. At the top left three numbered steps under All-to-all, with the step title and a counter of pieces per link to their right; a line or two of text above a legend that reads A piece (white), Empty slot (dashed), On the link (purple tint), Changed this step (dark ring) and ICI link. Frame 1, Start: rank 0 holds A0 to A3, rank 1 B0 to B3, rank 2 C0 to C3, rank 3 D0 to D3: each rank holds b bytes in 4 pieces of b/4; piece j belongs on rank j, in the slot of its sender; per link so far 0 pieces. Frame 2, step 1 send: each rank keeps its own piece (A0, B1, C2, D3), its other three slots turn empty and the three pieces appear together on its outgoing link, ringed: A1, A2, A3 between ranks 0 and 1, B0, B2, B3 between ranks 1 and 2, C0, C1, C3 between ranks 2 and 3, D0, D1, D2 between ranks 3 and 0; each link carries 3. Frame 3, step 1 arrive: each rank keeps the piece meant for it, ringed in the slot of its sender (A1 in rank 1's slot 0, B2 in rank 2's slot 1, C3 in rank 3's slot 2, D0 in rank 0's slot 3); the pieces that go on stay drawn on the link they came over (A2, A3; B0, B3; C0, C1; D1, D2); 3 pieces per link so far. Frame 4, step 2 send: those pairs move on to the next link, ringed (D1, D2 out of rank 0, A2, A3 out of rank 1, B0, B3 out of rank 2, C0, C1 out of rank 3); each link carries 2. Frame 5, step 2 arrive: D1, A2, B3 and C0 land, ringed; A3, B0, C1 and D2 wait on their links; 5 pieces per link. Frame 6, step 3 send: one piece per link, ringed: C1, D2, A3, B0. Frame 7, step 3 arrive: the last pieces reach their owners, ringed; 6 pieces per link. Frame 8, Done after 3 steps: rank j holds A_j, B_j, C_j and D_j in slots 0 to 3 (rank 0: A0, B0, C0, D0); 3 + 2 + 1 = 6 pieces of b/4 per link, one way: half an all-gather of the same 4b-byte array; per link: 6 pieces = 1.5b." src="../../../assets/ch13/ring-all-to-all.gif"></a></p>
+<p><em>The links carry less in each step, because pieces leave the ring as soon as they reach their owner. An all-gather never gets that discount.</em></p>
+<p>The scaling book's exercise on this ring sums the distances: <span class="arithmatex">\(1 + 2 + \dots + (n-1)\)</span> in one direction, half an all-gather of the same array. Both directions together take the shorter way round, which wins another factor of two, so for the same logical array an all-to-all costs about a quarter of an all-gather on a bidirectional ring. The table's per-rank form hides this: the per-rank buffer of an all-to-all is only <span class="arithmatex">\(1/n\)</span> of the logical array, so for equal per-rank buffers the all-to-all is the most expensive line on the chart below.</p>
+<h3 id="latency-many-axes-and-what-the-model-leaves-out">Latency, many axes, and what the model leaves out<a class="headerlink" href="#latency-many-axes-and-what-the-model-leaves-out" title="Permanent link">¶</a></h3>
+<p><strong>Latency.</strong> Every hop has a fixed cost of about 1 µs (scaling book), whatever the size. With <code>hop_latency</code> set, the model returns <span class="arithmatex">\(\max(\text{hops} \times \text{latency}, \text{bandwidth term})\)</span>, the scaling book's form, where hops is the longest path a byte takes. On a 16-rank ring with wraparound, an all-gather is latency-bound when the buffer passed to the call (<code>bytes_</code>, the gathered output, not the per-rank shard) is below about 1.5 MB: an all-reduce of a few scalars for logging costs 16 µs, not the 0.3 µs its bytes suggest.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/collective-cost.png" data-desc-position="bottom"><img alt="Two charts, one above the other. Top, Ring of 16 ranks, 90 GB/s per ICI link each way, 1 µs per hop: time in ms on a log scale from 0.001 to 100 against the buffer per rank passed to the torch.distributed call on a log scale, with ticks at 4 KiB, 64 KiB, 1 MiB, 16 MiB, 256 MiB and 1 GiB. A legend names three lines. All-gather = reduce-scatter, solid blue, is flat at 8 µs up to 1.46 MiB and then rises in a straight line to 5.59 ms at 1 GiB. All-reduce, dashed gray, is flat at 16 µs up to the same size and rises to 11.18 ms. All-to-all, dotted, shares the 8 µs floor and leaves it at a dot at 0.34 MiB, rising to 23.86 ms. A dotted blue vertical line at 1.46 MiB carries the label: below 1.5 MiB, the 1 µs hops dominate. Bottom, All-reduce of 1 GiB of bf16 gradients per rank: a dot plot of time in ms on a log scale from 1 to 1,000, with ICI at 90 GB/s per link and DCN at 12.5 GB/s egress per v7x chip. ICI ring of 16, wraparound, 11.2 ms; ICI ring of 4, wraparound, 8.9 ms; ICI line of 4, no wraparound, 17.9 ms, all three purple; DCN, 2 slices, full gradient, 85.9 ms, orange; DCN, 2 slices, 1/64 shard, 1.3 ms, green." src="../../../assets/ch13/collective-cost.png"></a></p>
+<p><em>In the top panel, the x-axis is the buffer each rank passes to the <code>torch.distributed</code> call, not the size of the model or tensor; find where each line leaves its floor (the dot marks where the all-to-all leaves the floor it shares with the all-gather): below that size, batch small collectives together. The two axes use different lengths per decade, so the angle of the rising lines means nothing; each has slope 1. In the bottom panel, compare the orange and green dots: the same gradients cross DCN 64 times faster once they have been reduce-scattered inside the slice.</em></p>
+<p><strong>Several axes.</strong> A collective over two or three physical axes at once (a gather over all of a 4x4x4 cube, say) has that many rings working in parallel, and the scaling book divides the time by the number of axes. The 1D model covers one axis; divide by hand when a mesh dimension spans several.</p>
+<p><strong>What it leaves out.</strong> The model is a lower bound for one axis of a healthy torus. On v7x, the two devices of a chip share the chip's external links, so a ring of devices that both drive the same link gets about half of it (<a href="../../part1/ch02-rooflines/">chapter 2</a>). Measured collectives also fall short of peak; the scaling book's v5e measurements reach about 95% of the link's bandwidth for gathers of 10 MB and more. And the model knows nothing about what the collective overlaps with, which is the next section's subject.</p>
+<h2 id="which-parallelism-uses-which-collective">Which parallelism uses which collective<a class="headerlink" href="#which-parallelism-uses-which-collective" title="Permanent link">¶</a></h2>
+<p>Each parallelism strategy is a choice of which arrays to shard on which mesh axis, and the collectives follow from the matmul rules above. The scaling book models a transformer layer as two matmuls, <code>In[B, D] @ W_in[D, F]</code> and <code>@ W_out[F, D]</code>, where <span class="arithmatex">\(B\)</span> counts tokens; TorchTPU's distributed guide gives the placement for each strategy.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Strategy</th>
+<th style="text-align: left;">Collectives</th>
+<th style="text-align: left;">When, per step</th>
+<th style="text-align: left;">Bytes per layer (scaling book, forward + backward)</th>
+<th style="text-align: left;">Physical placement (TorchTPU guide)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Data parallel (DP, DDP)</td>
+<td style="text-align: left;">all-reduce of gradients</td>
+<td style="text-align: left;">once, in backward, off the critical path</td>
+<td style="text-align: left;"><span class="arithmatex">\(8DF\)</span></td>
+<td style="text-align: left;">outer ICI axis or DCN, across slices</td>
+</tr>
+<tr>
+<td style="text-align: left;">FSDP</td>
+<td style="text-align: left;">all-gather of weights, reduce-scatter of gradients</td>
+<td style="text-align: left;">every layer, forward and backward; the gather can run one layer ahead</td>
+<td style="text-align: left;"><span class="arithmatex">\(4DF + 8DF\)</span></td>
+<td style="text-align: left;">ICI axes within a slice</td>
+</tr>
+<tr>
+<td style="text-align: left;">Tensor parallel (TP)</td>
+<td style="text-align: left;">all-gather of activations before <code>W_in</code>, reduce-scatter after <code>W_out</code></td>
+<td style="text-align: left;">every layer, on the critical path</td>
+<td style="text-align: left;"><span class="arithmatex">\(4BD + 4BD\)</span></td>
+<td style="text-align: left;">the fastest local ICI ring</td>
+</tr>
+<tr>
+<td style="text-align: left;">Context or sequence parallel (CP, SP)</td>
+<td style="text-align: left;">all-to-all, or a ring of point-to-point transfers for ring attention</td>
+<td style="text-align: left;">every attention layer</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">local ICI axes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Expert parallel (EP)</td>
+<td style="text-align: left;">all-to-all, <code>ragged_all_to_all</code></td>
+<td style="text-align: left;">every MoE router layer</td>
+<td style="text-align: left;"></td>
+<td style="text-align: left;">local ICI axes</td>
+</tr>
+</tbody>
+</table>
+<p>The scaling book turns the first three rows into thresholds. For DP and FSDP, compute time grows with the tokens per device while the bytes do not, so they stay compute-bound while the tokens per device exceed <span class="arithmatex">\(C / W_\text{ici}\)</span>, the chip's FLOP/s over its ICI bandwidth on that axis. For a v6e chip on one axis that is <span class="arithmatex">\(918 \times 10^{12} / (2 \times 90 \times 10^9) = 5{,}100\)</span> tokens (the scaling book's v5p figure is 2,550). For TP the batch cancels and the limit is on the degree: TP stays compute-bound while the number of TP ranks is below <span class="arithmatex">\(F\)</span> divided by that same ratio, which the scaling book finds is 8 to 16 ways for most models. Combining FSDP and TP lowers the minimum batch further. Across slices, pure data parallelism over DCN needs a batch per slice above <span class="arithmatex">\(C / W_\text{dcn}\)</span>: for v7x, <span class="arithmatex">\(2{,}307 \times 10^{12} / 12.5 \times 10^9 \approx 185{,}000\)</span> tokens.</p>
+<h2 id="laying-out-the-mesh-ici-and-dcn">Laying out the mesh: ICI and DCN<a class="headerlink" href="#laying-out-the-mesh-ici-and-dcn" title="Permanent link">¶</a></h2>
+<p>A mesh dimension is a set of process groups, and its collectives run over whatever physical links join the ranks in each group. Two rules from TorchTPU's guide decide the layout.</p>
+<p><strong>Order mesh dimensions from least to most communication-intensive.</strong> The outermost dimension should be the one that talks least (DP), the innermost the one that talks most (TP). <code>topology_aware_mesh</code> then puts the innermost dimensions on the shortest ICI paths.</p>
+<p><strong>Use <code>topology_aware_mesh</code> instead of <code>torch.arange</code>.</strong> On a TPU, consecutive ranks are not guaranteed to be physical neighbours in the order a reshape assumes. <code>torch.tpu.distributed.topology_aware_mesh(mesh_shape, *, dcn_mesh_shape=None, allow_split_physical_axes=False, contiguous_submeshes=False)</code> returns an int64 tensor of global ranks with shape <code>mesh_shape</code>, arranged so that logically adjacent positions are physically adjacent on ICI. It is marked experimental, needs an initialized process group, and every rank computes the same tensor from the same all-gathered device information:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.distributed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dist</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch.distributed.device_mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">DeviceMesh</span>
+
+<span class="n">dist</span><span class="o">.</span><span class="n">init_process_group</span><span class="p">(</span><span class="n">backend</span><span class="o">=</span><span class="s2">"tpu_dist"</span><span class="p">)</span>
+<span class="c1"># 8 devices: dp=4 is the outer, lighter dimension; tp=2 the inner, heavier one</span>
+<span class="n">rank_tensor</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">topology_aware_mesh</span><span class="p">(</span><span class="n">mesh_shape</span><span class="o">=</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">DeviceMesh</span><span class="p">(</span><span class="s2">"tpu"</span><span class="p">,</span> <span class="n">mesh</span><span class="o">=</span><span class="n">rank_tensor</span><span class="p">,</span> <span class="n">mesh_dim_names</span><span class="o">=</span><span class="p">(</span><span class="s2">"dp"</span><span class="p">,</span> <span class="s2">"tp"</span><span class="p">),</span>
+                  <span class="n">preserve_rank_order</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">dp_mesh</span><span class="p">,</span> <span class="n">tp_mesh</span> <span class="o">=</span> <span class="n">mesh</span><span class="p">[</span><span class="s2">"dp"</span><span class="p">],</span> <span class="n">mesh</span><span class="p">[</span><span class="s2">"tp"</span><span class="p">]</span>
+</code></pre></div>
+<p><code>preserve_rank_order=True</code> keeps the rank order the tensor encodes, as TorchTPU's own example does. The product of <code>mesh_shape</code> must equal the world size, on multi-slice jobs too.</p>
+<p><strong>Across slices, the outermost dimension crosses DCN.</strong> On a multi-slice job, <code>topology_aware_mesh</code> reads the slice of each device and, unless you pass <code>dcn_mesh_shape</code>, splits the outermost dimension whose extent is above 1 across the slices; the rest of the mesh stays inside each slice on ICI. If that dimension's extent is not divisible by the number of slices it raises <code>ValueError</code> rather than splitting an inner dimension, because, in the source's words, that "would split shard groups across the slower inter-slice network". The first figure shows the layout this rule produces; the second shows what goes wrong when the order is reversed.</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/device-mesh.png" data-desc-position="bottom"><img alt="Eight ranks on two slices with mesh_shape=(2, 4) and names (&quot;dp&quot;, &quot;tp&quot;); ranks are numbered as torch.arange(8).reshape(mesh_shape). Two blue dashed containers, Slice A and Slice B, each hold four blue chips in a 2 by 2 square joined to their neighbours by solid purple links, one labelled ICI, and an amber Host box below them. A dashed purple line runs down from each host and joins the two below the slices, labelled DCN: dp all-reduce, once per step. Slice A holds rank 0 and rank 1 on top and rank 2 and rank 3 below, each labelled tp group 0; Slice B holds ranks 4, 5, 6 and 7 in the same places, each labelled tp group 1." src="../../../assets/ch13/device-mesh.png"></a></p>
+<p><em>Each slice holds one whole tp group, so tp's per-layer collectives stay on ICI and only the dp gradient all-reduce, once per step, crosses DCN.</em></p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/device-mesh-swapped.png" data-desc-position="bottom"><img alt="The same eight ranks on the same chips with the dimensions swapped, mesh_shape=(4, 2) and names (&quot;tp&quot;, &quot;dp&quot;); ranks are numbered as torch.arange(8).reshape(mesh_shape). Slice A holds rank 0 and rank 2 in tp group 0 in its left column and rank 1 and rank 3 in tp group 1 in its right column; Slice B holds ranks 4 and 6 in tp group 0 and ranks 5 and 7 in tp group 1 in the same columns. Solid purple links join neighbouring chips inside each slice, one labelled ICI; each slice has an amber Host box, and a dashed orange line joining the two hosts below the slices, the costly path, is labelled DCN: tp every layer." src="../../../assets/ch13/device-mesh-swapped.png"></a></p>
+<p><em>Rank r sits on the same chip as in the figure above; only the groups changed. Every tp group now has two ranks in each slice, so every layer's tp collectives, forward and backward, wait on DCN.</em></p>
+<p>The FSDP guide gives the multi-slice rule in one line: replicate (data parallel) across DCN and shard within each slice, which is hybrid sharding (HSDP). The bottom panel of the collective-cost chart in <a href="#latency-many-axes-and-what-the-model-leaves-out">Latency, many axes, and what the model leaves out</a> shows why the order of operations matters too. A full 1 GiB gradient all-reduced across two v7x slices at 12.5 GB/s of egress per chip takes about 86 ms; reduce-scattered inside a 64-chip slice first, each chip sends only its 1/64 shard across DCN and that part takes 1.3 ms.</p>
+<p><strong>Ranks are not device IDs.</strong> On many TPU generations the device IDs of neighbouring ranks are not consecutive; TorchTPU's example is v7x, where ranks 0, 1 and 2 are neighbours but their device IDs are 0, 1 and 4. PyTorch code sees only ranks. A Pallas kernel that addresses other devices directly (a distributed variant of <a href="../../part3/ch12-pallas-kernels/">chapter 12</a>'s kernels) must build its mesh with <code>torch.tpu.pallas.get_pallas_mesh</code>, which matches the ranks the rest of the program uses.</p>
+<h2 id="overlapping-communication-with-compute">Overlapping communication with compute<a class="headerlink" href="#overlapping-communication-with-compute" title="Permanent link">¶</a></h2>
+<p>A collective that overlaps with computation costs nothing on the step time, as long as it is shorter than the computation it hides behind (<a href="../../part1/ch02-rooflines/">chapter 2</a>'s max instead of sum). The strategies differ in how much freedom they leave:</p>
+<ul>
+<li><strong>DP's all-reduce is off the critical path.</strong> Gradients for layer <span class="arithmatex">\(L\)</span> are ready while backward is still computing layer <span class="arithmatex">\(L - 1\)</span>, so their all-reduce can run then.</li>
+<li><strong>FSDP's all-gather can run one layer ahead</strong>, and its reduce-scatter in backward is off the critical path, like DP's all-reduce.</li>
+<li><strong>TP's collectives are on the critical path</strong>: the next matmul needs the gathered activations. Hiding them needs a collective matmul, which splits the matmul into chunks and computes one while the next chunk travels (<a href="https://jax-ml.github.io/scaling-book/sharding/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">How to Scale Your Model, "Sharded Matrices"</a>, the section on overlapping matmul communication).</li>
+</ul>
+<p>On TorchTPU there is a precondition: XLA can only overlap what is in the same compiled module. A skinny collective sits alone in its module, so the TPU waits for it. The FSDP guide's first best practice is to compile the whole training step with <code>torch.compile(backend="tpu")</code>, or at least forward, loss and backward together, so that XLA sees every collective and every matmul at once. Then remove the graph breaks around the collectives:</p>
+<p><a class="glightbox" data-type="image" data-width="auto" data-height="auto" href="../../../assets/ch13/collective-mode.png" data-desc-position="bottom"><img alt="A decision tree read from top to bottom. A dark pill, Collectives in a compiled step, leads down to three white rounded questions on a spine. Rank-dependent code in the step? Yes leads right to a blue card, Skinny collectives (default), Move divergent code out of the step; No leads down. Guaranteed identical on every rank? Yes leads right to a blue card, Decorate the step, @torch.tpu.distributed.spmd_safe; No leads down. Can one rank recompile without the others? Both answers lead into a blue dashed container titled TORCH_TPU_SPMD_HANDSHAKE_STAGE that holds two cards: No leads right to COMPILE_STAGE, Ranks compare graphs before compiling; Yes leads down and right to DISPATCH_STAGE, Checked at every dispatch; skinny if ranks differ." src="../../../assets/ch13/collective-mode.png"></a></p>
+<p><em>Only rank-dependent code keeps skinny collectives by choice. spmd_safe always fuses; the handshake fuses when the ranks' graphs match and falls back to skinny collectives when they do not. The two opt-ins combine: collectives inside an spmd_safe function always fuse, and the handshake decides for the rest.</em></p>
+<p><strong>Reductions and precision.</strong> A reduction over ranks adds the same numbers in a different order than one device would, so a sharded run matches its single-device reference to the tolerances of <a href="../../part1/ch06-numerical-precision/">chapter 6</a>, not bit for bit. A SimpleFSDP-style layer gathers weights in bf16 and reduce-scatters gradients in fp32 for that reason; and because SimpleFSDP's gradients are summed (a <code>Partial</code> with a sum), the loss is scaled by <code>1 / world_size</code> to match FSDP2's average. <a href="../ch14-fsdp-torchtitan/">Chapter 14</a> takes this up.</p>
+<h2 id="launching-on-one-host-or-many">Launching on one host or many<a class="headerlink" href="#launching-on-one-host-or-many" title="Permanent link">¶</a></h2>
+<p><strong>The worker</strong> is ordinary PyTorch with two strings changed:</p>
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch.distributed</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">dist</span>
+
+<span class="n">dist</span><span class="o">.</span><span class="n">init_process_group</span><span class="p">(</span><span class="n">backend</span><span class="o">=</span><span class="s2">"tpu_dist"</span><span class="p">)</span>      <span class="c1"># "nccl" on a GPU</span>
+<span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s2">"tpu"</span><span class="p">)</span>                     <span class="c1"># this process's one TPU device</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="n">device</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">()</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">op</span><span class="o">=</span><span class="n">dist</span><span class="o">.</span><span class="n">ReduceOp</span><span class="o">.</span><span class="n">SUM</span><span class="p">)</span>
+<span class="n">dist</span><span class="o">.</span><span class="n">destroy_process_group</span><span class="p">()</span>
+</code></pre></div>
+<p><strong>The launcher</strong> must set the topology variables before any worker starts. TorchTPU's CLI module computes them and prints shell assignments; <code>eval</code> exports them.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio"><input id="__tabbed_1_2" name="__tabbed_1" type="radio"><input id="__tabbed_1_3" name="__tabbed_1" type="radio"><div class="tabbed-labels"><label for="__tabbed_1_1">One host</label><label for="__tabbed_1_2">Several hosts</label><label for="__tabbed_1_3">Python launcher</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="nb">eval</span><span class="w"> </span><span class="k">$(</span>python3<span class="w"> </span>-m<span class="w"> </span>torch.tpu.distributed<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span><span class="s1">'s/^/export /'</span><span class="k">)</span>
+torchrun<span class="w"> </span>--nproc_per_node<span class="o">=</span><span class="nv">$WORLD_SIZE</span><span class="w"> </span>train.py
+</code></pre></div>
+<p>On one host the module picks a free local port per device for <code>TORCH_TPU_SLICEBUILDER_ADDRESSES</code> and reads the topology from the attached devices. On GKE, a single v7x host with slice topology <code>2x2x1</code> becomes <code>TORCH_TPU_TOPOLOGY="2,2,1,2"</code>, because TorchTPU launches one process per TensorCore.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="nb">eval</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>python3<span class="w"> </span>-m<span class="w"> </span>torch.tpu.distributed<span class="k">)</span><span class="s2">"</span>
+<span class="nb">export</span><span class="w"> </span>TORCH_TPU_TOPOLOGY<span class="w"> </span>TORCH_TPU_SLICEBUILDER_ADDRESSES<span class="w"> </span>TORCH_TPU_XPROF_SESSION_ID
+<span class="nb">export</span><span class="w"> </span>NNODES<span class="w"> </span>NODE_RANK<span class="w"> </span>MASTER_ADDR<span class="w"> </span>MASTER_PORT
+python3<span class="w"> </span>-m<span class="w"> </span>torch.distributed.run<span class="w"> </span>--nnodes<span class="o">=</span><span class="nv">$NNODES</span><span class="w"> </span>--node_rank<span class="o">=</span><span class="nv">$NODE_RANK</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--master_addr<span class="o">=</span><span class="nv">$MASTER_ADDR</span><span class="w"> </span>--master_port<span class="o">=</span><span class="nv">$MASTER_PORT</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--nproc_per_node<span class="o">=</span><span class="m">8</span><span class="w"> </span>train.py
+</code></pre></div>
+<p>This is TorchTPU's own multi-host example (<code>examples/tensor_parallel/manual/launch_multihost.sh</code>, eight devices per v7x host). On several hosts the module builds one address per device from <code>TPU_WORKER_HOSTNAMES</code> (base port <code>TORCH_TPU_BASE_PORT</code>, default 8070), sets <code>NNODES</code>, takes <code>MASTER_ADDR</code> from the first worker hostname and <code>MASTER_PORT</code> 29500, and derives each host's <code>NODE_RANK</code> from its devices' physical coordinates, falling back to <code>JOB_COMPLETION_INDEX</code>. The printed <code>WORLD_SIZE</code> counts every device on every host, so <code>--nproc_per_node=$WORLD_SIZE</code> is only correct on one host.</p>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+
+<span class="n">torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">set_tpu_launch_env</span><span class="p">()</span>   <span class="c1"># in the parent, before spawning workers</span>
+<span class="c1"># then start workers, e.g. with torch.distributed.launcher.elastic_launch</span>
+</code></pre></div>
+<p><code>set_tpu_launch_env(*, nnodes=None, nproc_per_node=None)</code> is the function behind the CLI. It is experimental, idempotent, and never overwrites a variable that is already set, so you can pin any value from outside. Given <code>nnodes</code>, it checks it against <code>TPU_WORKER_HOSTNAMES</code> so that a mismatched configuration fails at once instead of hanging at rendezvous.</p>
+</div>
+</div>
+</div>
+<p>The default process group spans every device in the slice. To rehearse the program logic without a TPU, swap in <code>backend="gloo"</code> and <code>torch.device("cpu")</code>, which is what the companion demo does:</p>
+<div class="highlight"><pre><span></span><code>$ python code/ch13_collectives/collectives_demo.py --cpu-smoke
+== 1. four collectives, 4 CPU processes, gloo backend
+   reduce_scatter
+      rank 0: in [0, 1, 2, 3]           out [60]                   ok
+      rank 3: in [30, 31, 32, 33]       out [72]                   ok
+   all_to_all
+      rank 0: in [0, 1, 2, 3]           out [0, 10, 20, 30]        ok
+      rank 3: in [30, 31, 32, 33]       out [3, 13, 23, 33]        ok
+
+== 2. DeviceMesh("cpu", [[0, 1], [2, 3]], mesh_dim_names=("dp", "tp")), DTensor redistributions along tp
+   rank 0's dp group: ranks [0, 2]
+   rank 0's tp group: ranks [0, 1]
+   Shard(0) -&gt; Replicate()    local (2, 4)   -&gt; (4, 4)   collectives: all_gather_into_tensor x1    ok
+   Replicate() -&gt; Shard(0)    local (4, 4)   -&gt; (2, 4)   collectives: none                         ok
+   Partial() -&gt; Shard(0)      local (4, 4)   -&gt; (2, 4)   collectives: reduce_scatter_tensor x1     ok
+   Partial() -&gt; Replicate()   local (4, 4)   -&gt; (4, 4)   collectives: all_reduce x1                ok
+   Shard(0) -&gt; Shard(1)       local (2, 4)   -&gt; (4, 2)   collectives: all_gather_into_tensor x1    ok
+   note: on CPU, PyTorch emulates the all-to-all redistribution with all-gather + chunk
+
+== 3. ring cost model
+   all_gather of bf16[2048, 8192] over 4 v5e chips, no wraparound: 559 us (scaling book: about 560 us)
+
+cpu-smoke: OK
+</code></pre></div>
+<p>The values name their origin (rank <span class="arithmatex">\(r\)</span>'s element <span class="arithmatex">\(j\)</span> is <span class="arithmatex">\(10r + j\)</span>), so the all-to-all visibly transposes the four buffers. The last DTensor line is a CPU artifact: for a CPU mesh, PyTorch logs that the process group "does not support alltoall yet" and gathers instead. On the TPU path the same script, run under <code>torchrun</code>, repeats the check with <code>"tpu_dist"</code>, builds the mesh with <code>topology_aware_mesh</code>, and times each collective against the model.</p>
+<h2 id="failure-modes">Failure modes<a class="headerlink" href="#failure-modes" title="Permanent link">¶</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Symptom</th>
+<th style="text-align: left;">Cause</th>
+<th style="text-align: left;">Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">TP or FSDP collectives take 10 to 100 times their ICI estimate on a multi-slice job</td>
+<td style="text-align: left;">Mesh dimensions in the wrong order: the heavy dimension is outermost and was split across slices over DCN</td>
+<td style="text-align: left;">Order <code>mesh_shape</code> from least to most communication-intensive; pass <code>dcn_mesh_shape</code> to choose the split explicitly</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ValueError</code> from <code>topology_aware_mesh</code> about the outermost non-trivial axis</td>
+<td style="text-align: left;">Its extent is not divisible by the number of slices</td>
+<td style="text-align: left;">Reshape the mesh so the outer (DP) dimension absorbs the slice count</td>
+</tr>
+<tr>
+<td style="text-align: left;">Gradient all-reduce over DCN dominates the step</td>
+<td style="text-align: left;">Plain DP or FSDP across all devices of several slices: the full gradient crosses DCN</td>
+<td style="text-align: left;">HSDP: shard within the slice, replicate across slices, so only a shard crosses DCN</td>
+</tr>
+<tr>
+<td style="text-align: left;">Collectives about twice the model's time on a small slice</td>
+<td style="text-align: left;">No wraparound link on that axis (v5e and v6e below 16 chips, v7x below a full cube)</td>
+<td style="text-align: left;">Model it with <code>bidirectional=False</code>; prefer axes with wraparound for heavy dimensions</td>
+</tr>
+<tr>
+<td style="text-align: left;">Job hangs at a collective, or times out</td>
+<td style="text-align: left;">Ranks run different programs: a collective inside <code>if rank == 0:</code>, rank-dependent shapes, or uneven shards, with fused collectives</td>
+<td style="text-align: left;">Keep collectives out of rank branches; pad to the same shapes; use <code>DISPATCH_STAGE</code> or skinny collectives for code that may diverge</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hang after one rank recompiles, with <code>COMPILE_STAGE</code></td>
+<td style="text-align: left;">Only that rank entered the handshake</td>
+<td style="text-align: left;"><code>DISPATCH_STAGE</code>, which tolerates rank-specific recompiles</td>
+</tr>
+<tr>
+<td style="text-align: left;">Deadlock with <code>@spmd_safe</code></td>
+<td style="text-align: left;">The decorated function is not SPMD</td>
+<td style="text-align: left;">Remove the decorator or the divergence</td>
+</tr>
+<tr>
+<td style="text-align: left;">Warning about unevenly sharded tensors from <code>DTensor.from_local</code></td>
+<td style="text-align: left;">Global <code>shape</code> and <code>stride</code> not passed</td>
+<td style="text-align: left;">Pass both; make sharded dimensions divisible by the mesh size</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RuntimeError</code> from <code>topology_aware_mesh</code> saying the process group is not initialized</td>
+<td style="text-align: left;">Called before <code>init_process_group</code></td>
+<td style="text-align: left;">Initialize with <code>backend="tpu_dist"</code> first</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RuntimeError: Duplicate pjrt device ids across torch ranks</code></td>
+<td style="text-align: left;">Two processes resolved the same device, or a multi-slice job runs without the MegaScale PJRT client, so each slice numbers its devices from zero</td>
+<td style="text-align: left;">One process per device; check the multi-slice runtime setup</td>
+</tr>
+<tr>
+<td style="text-align: left;">Workers fail at start-up, or each sees a one-device world</td>
+<td style="text-align: left;"><code>TORCH_TPU_SLICEBUILDER_ADDRESSES</code> and <code>TORCH_TPU_TOPOLOGY</code> not set before the workers started</td>
+<td style="text-align: left;"><code>eval</code> the CLI output before <code>torchrun</code>, or call <code>set_tpu_launch_env()</code> in the parent</td>
+</tr>
+<tr>
+<td style="text-align: left;">Wrong process count on a multi-host job</td>
+<td style="text-align: left;"><code>--nproc_per_node=$WORLD_SIZE</code>, where <code>WORLD_SIZE</code> counts all hosts' devices</td>
+<td style="text-align: left;">Pass <code>--nnodes</code>, <code>--node_rank</code> and the devices per host</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>all_to_all_single</code> with uneven split sizes fails</td>
+<td style="text-align: left;">The <code>tpu_dist</code> header marks uneven splits for the single-tensor form "Currently not supported"</td>
+<td style="text-align: left;">Use <code>dist.all_to_all</code> with a list of tensors, which supports different sizes along dimension 0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Collectives correct but never overlap; compute idle around each in the trace</td>
+<td style="text-align: left;">Skinny collectives (the default) in their own modules</td>
+<td style="text-align: left;">Compile the whole step; <code>@spmd_safe</code> or the handshake</td>
+</tr>
+<tr>
+<td style="text-align: left;">A distributed Pallas kernel talks to the wrong device</td>
+<td style="text-align: left;">Device IDs assumed equal to ranks</td>
+<td style="text-align: left;">Build the kernel's mesh with <code>torch.tpu.pallas.get_pallas_mesh</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="verifying-the-result">Verifying the result<a class="headerlink" href="#verifying-the-result" title="Permanent link">¶</a></h2>
+<p>Four checks, from cheapest to most telling.</p>
+<ol>
+<li><strong>The values are right.</strong> <code>python code/ch13_collectives/collectives_demo.py --cpu-smoke</code> ends with <code>cpu-smoke: OK</code>, and <code>pytest tests/ch13 -q</code> passes. On the TPU, the demo's step 1 shows every rank's four outputs matching the closed-form answers under <code>"tpu_dist"</code>. For your own model, compare a sharded run against an unsharded one at chapter 6's tolerances, and check <code>y.full_tensor()</code> for any DTensor you are unsure of.</li>
+<li><strong>The mesh is what you meant.</strong> Print the rank tensor from <code>topology_aware_mesh</code> and the ranks of each dimension's group (<code>dist.get_process_group_ranks(mesh["tp"].get_group())</code>). On a multi-slice job, the INFO log line <code>topology_aware_mesh: splitting mesh_shape=... across N slices on axis k</code> names the dimension that crosses DCN; <code>k</code> must be your data-parallel axis.</li>
+<li><strong>Each collective takes the time the model predicts.</strong> Capture a trace as in <a href="../../part3/ch10-profiling-xprof/">chapter 10</a> (with <code>TpuProfilerConfig(worker_rank=...)</code> to tell the ranks' files apart) and find the collectives in the XLA Ops row: <code>all-gather</code>, <code>reduce-scatter</code>, <code>all-reduce</code>, <code>all-to-all</code>, sometimes inside a fusion's <code>calls=</code>. Compute <code>collective_time</code> with the buffer size, the size of the group, the link bandwidth and whether the axis wraps around. Expect the measurement at or a little above the model for buffers of several MB (the scaling book measured about 95% of link bandwidth for large gathers, and 680 µs against a 560 µs estimate in its small-axis example). Twice the model points to a missing wraparound link or two devices sharing a link; ten times or more points to DCN. Also look at what runs beside each collective: idle compute next to it means it did not overlap.</li>
+<li><strong>Scaling efficiency holds.</strong> Fix the per-device batch, double the number of devices, and measure throughput (tokens per second) in steady state, without warm-up compiles. Efficiency is <span class="arithmatex">\(\text{throughput}(2N) / (2 \times \text{throughput}(N))\)</span>. Before you run, predict it: per layer, compare the model's collective time with the matmul time from chapter 2's roofline. If communication is shorter and overlapped, efficiency should stay near 1; if it is longer, the step time grows by roughly the difference, and the efficiency you measure should match that prediction. A drop the model does not predict is a layout or overlap problem, and checks 2 and 3 tell you which.</li>
+</ol>
+<h2 id="worked-problems">Worked problems<a class="headerlink" href="#worked-problems" title="Permanent link">¶</a></h2>
+<p><strong>Problem 1.</strong> A job builds <code>DeviceMesh("tpu", mesh=torch.arange(8).reshape(2, 4), mesh_dim_names=("dp", "tp"))</code> and a DTensor of global shape <code>[8, 1024]</code> with placements <code>[Shard(0), Replicate()]</code>. List the <code>dp</code> and <code>tp</code> groups, and say what rank 5 holds.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>The innermost dimension's groups are the rows: <code>tp</code> groups <code>[0, 1, 2, 3]</code> and <code>[4, 5, 6, 7]</code>. The <code>dp</code> groups are the columns: <code>[0, 4]</code>, <code>[1, 5]</code>, <code>[2, 6]</code>, <code>[3, 7]</code>. <code>Shard(0)</code> on <code>dp</code> splits the 8 rows in two; <code>Replicate()</code> on <code>tp</code> repeats each half on all four ranks of the row. Rank 5 has <code>dp</code> coordinate 1, so it holds rows 4 to 7, shape <code>[4, 1024]</code>, the same as ranks 4, 6 and 7. (On a TPU, take the rank tensor from <code>topology_aware_mesh</code> instead of <code>arange</code>; the groups are then whatever ranks it places in each row and column.)</p>
+</details>
+<p><strong>Problem 2.</strong> For each redistribution along one mesh axis, name the collective and its cost relative to an all-gather of the same array: (a) <code>Partial()</code> to <code>Replicate()</code>; (b) <code>Replicate()</code> to <code>Shard(1)</code>; (c) <code>Shard(0)</code> to <code>Shard(1)</code>; (d) <code>Partial()</code> to <code>Shard(0)</code>. Why does backward of an FSDP layer issue the collective in (d)?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(a) All-reduce, twice an all-gather. (b) None: each rank keeps its slice. (c) All-to-all, about a quarter of an all-gather of the same array on a ring with wraparound (half on a one-way ring). (d) Reduce-scatter, the same as an all-gather. FSDP all-gathers the sharded weights in forward; the gradient of an all-gather is a reduce-scatter, so each rank's gradient with respect to the full weight, a partial sum over its share of the batch, is reduce-scattered back to its shard.</p>
+</details>
+<p><strong>Problem 3.</strong> An FSDP layer's <code>W_in</code> is <code>bf16[8192, 28672]</code>, sharded over a 16-device ring of v6e chips with wraparound. (a) How long does the all-gather take? (b) With 4,096 tokens per device, how long is the forward matmul at 918 TFLOP/s? (c) Can the gather hide behind the matmul, and what tokens per device would it need?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(a) <span class="arithmatex">\(V = 2 \times 8192 \times 28672 = 469{,}762{,}048\)</span> bytes. <span class="arithmatex">\(T = V \times 15 / (2 \times 16 \times 90 \times 10^9) = 2.45\)</span> ms; <code>collective_time("all_gather", 469762048, 16, 90e9)</code> agrees. (b) <span class="arithmatex">\(2 \times 4096 \times 8192 \times 28672 = 1.92 \times 10^{12}\)</span> FLOPs, <span class="arithmatex">\(/ 918 \times 10^{12} = 2.10\)</span> ms. (c) No: 2.45 ms of gathering against 2.10 ms of matmul, so the layer is communication-bound by about 0.35 ms even with perfect overlap. The ratio is independent of <span class="arithmatex">\(D\)</span> and <span class="arithmatex">\(F\)</span>: it needs tokens per device above <span class="arithmatex">\(918 \times 10^{12} \times (15/16) / (2 \times 90 \times 10^9) \approx 4{,}780\)</span>, the scaling book's <span class="arithmatex">\(C / W_\text{ici}\)</span> threshold with the ring's <span class="arithmatex">\((n-1)/n\)</span> factor.</p>
+</details>
+<p><strong>Problem 4.</strong> Two v7x slices train with data parallelism, each with a 1 GiB bf16 gradient per chip. Model one ICI axis of each slice as a 16-chip ring with wraparound at 90 GB/s per link, and DCN as 12.5 GB/s of egress per chip. Compare (a) one flat ring all-reduce over all 32 chips, whose ring includes the DCN hops, and (b) a hierarchical all-reduce: reduce-scatter inside each slice, all-reduce of the shard across the two slices, all-gather inside each slice.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>(a) A ring is as fast as its slowest link, so treat it as one-way at 12.5 GB/s: <span class="arithmatex">\(2 \times (31/32) \times 2^{30} / 12.5 \times 10^9 \approx 166\)</span> ms. (b) Reduce-scatter over 16 on ICI: 5.59 ms. Each chip now holds a <span class="arithmatex">\(2^{30}/16\)</span> = 64 MiB shard; all-reduce it over 2 slices on DCN, one way: <span class="arithmatex">\(2 \times (1/2) \times 67{,}108{,}864 / 12.5 \times 10^9 = 5.37\)</span> ms. All-gather over 16 on ICI: 5.59 ms. Total about 16.6 ms, ten times faster, because only a sixteenth of the gradient crosses the slow link. This is the shape of HSDP, and the reason the FSDP guide says to replicate across DCN and shard within each slice. It is a bound from a simple ring model, not a measured algorithm.</p>
+</details>
+<p><strong>Problem 5.</strong> A training loop all-reduces a 32 KiB tensor of metrics every step on a 16-rank ring with wraparound. What does the bandwidth term predict, what does the latency term predict, and what would you change?</p>
+<details class="success">
+<summary>Answer</summary>
+<p>Bandwidth: <span class="arithmatex">\(2 \times 32{,}768 \times 15 / (2 \times 16 \times 90 \times 10^9) \approx 0.34\)</span> µs. Latency: an all-reduce on a 16-ring with wraparound takes <span class="arithmatex">\(2 \times \lceil 15/2 \rceil = 16\)</span> hops at about 1 µs, so about 16 µs, fifty times the bandwidth term. It is latency-bound, and splitting it into several small all-reduces multiplies the cost. Concatenate the metrics into one tensor, reduce them less often, or reduce them together with the gradients. And never read the result with <code>.item()</code> inside the step: that is a host sync (<a href="../../part1/ch04-execution-model/">chapter 4</a>).</p>
+</details>
+<p><strong>Problem 6.</strong> This step hangs on 8 ranks. Explain why from TorchTPU's execution model, and fix it.</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@torch</span><span class="o">.</span><span class="n">compile</span>
+<span class="nd">@torch</span><span class="o">.</span><span class="n">tpu</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">spmd_safe</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">w</span><span class="p">):</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">x</span> <span class="o">@</span> <span class="n">w</span>
+    <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">dist</span><span class="o">.</span><span class="n">get_rank</span><span class="p">()</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">stats</span> <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">float</span><span class="p">()</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="n">dist</span><span class="o">.</span><span class="n">all_reduce</span><span class="p">(</span><span class="n">stats</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">y</span>
+</code></pre></div>
+<details class="success">
+<summary>Answer</summary>
+<p><code>@spmd_safe</code> promises that every rank issues the same operations and collectives in the same order, so TorchTPU fuses the collectives into the compiled module. Rank 0's module has two all-reduces and the others' have one: the ranks run different StableHLO programs, and the second collective on rank 0 has no partners, the deadlock the guide warns about. Fix: compute and reduce <code>stats</code> on every rank (remove the branch; only print on rank 0, outside the step), or move the rank-dependent code out of the decorated function. Without <code>@spmd_safe</code>, the collective would be skinny but rank 0 would still wait for partners that never call it: a collective must be called by every rank of its group.</p>
+</details>
+<p><strong>Problem 7.</strong> On a v6e slice, a trace shows an all-gather of a 256 MiB per-rank output over an 8-device group taking 3.1 ms. Compare it with the model and say whether anything is wrong.</p>
+<details class="success">
+<summary>Answer</summary>
+<p>With wraparound: <span class="arithmatex">\(2^{28} \times 7 / (2 \times 8 \times 90 \times 10^9) = 1.30\)</span> ms; measured is 2.4 times slower. But an axis of 8 v6e chips has no wraparound link (v6e wraps only on a full 16-chip axis), so the right model is one way: 2.61 ms. 3.1 ms is 84% of that model's speed, in line with the scaling book's measured fraction. Nothing is wrong with the layout; to go faster, gather over more axes at once or put this dimension on a full 16-chip axis.</p>
+</details>
+<h3 id="quick-questions">Quick questions<a class="headerlink" href="#quick-questions" title="Permanent link">¶</a></h3>
+<ol>
+<li>What do <code>Shard(0)</code>, <code>Replicate()</code> and <code>Partial()</code> mean on one mesh axis, and how does the scaling book write each?</li>
+<li>Which redistribution costs no communication, and which costs twice an all-gather?</li>
+<li>Name the three differences TorchTPU's guide lists between its <code>tpu_dist</code> backend and a GPU backend.</li>
+<li>What is a skinny collective, why is it the default, and what does it cost?</li>
+<li>When would you choose <code>COMPILE_STAGE</code> over <code>DISPATCH_STAGE</code>?</li>
+<li>Why does an all-gather's time barely depend on the number of ranks, and when does it start to?</li>
+<li>Why is an all-to-all cheaper than an all-gather of the same array on a ring?</li>
+<li>In what order should mesh dimensions be listed for <code>topology_aware_mesh</code>, and what happens to the outermost one on a multi-slice job?</li>
+<li>Which variables must be set before TorchTPU workers start, and what sets them?</li>
+<li>A collective takes twice the model's time; another takes thirty times. What do you suspect in each case?</li>
+</ol>
+<h2 id="key-takeaways">Key takeaways<a class="headerlink" href="#key-takeaways" title="Permanent link">¶</a></h2>
+<ul>
+<li>A <code>DeviceMesh</code> names process groups on logical axes; a DTensor placement says how a tensor sits on each. Moving from <code>Shard</code> to <code>Replicate</code> is an all-gather, <code>Partial</code> to <code>Shard</code> a reduce-scatter, <code>Partial</code> to <code>Replicate</code> an all-reduce, <code>Shard</code> to another <code>Shard</code> an all-to-all, and <code>Replicate</code> to <code>Shard</code> is free.</li>
+<li>TorchTPU's <code>"tpu_dist"</code> backend compiles collectives into the TPU program as StableHLO ops with global replica groups; there is no NCCL. The topology must be in the environment before workers start, and every rank must run the same collectives, or the job hangs.</li>
+<li>Collectives run as skinny modules by default, safe but not overlapped. Compile the whole step and use <code>@torch.tpu.distributed.spmd_safe</code> or <code>TORCH_TPU_SPMD_HANDSHAKE_STAGE</code> to let XLA overlap them with compute.</li>
+<li>On a ring with wraparound, an all-gather or reduce-scatter of <span class="arithmatex">\(V\)</span> bytes takes <span class="arithmatex">\(V(n-1)/(2nW)\)</span>, an all-reduce twice that, and an all-to-all about a quarter of an all-gather of the same array. Below about 1.5 MB the 1 µs hops dominate. Without wraparound, double it; over DCN, use the chip's egress.</li>
+<li>Order mesh dimensions from least to most communication-intensive and take the rank layout from <code>topology_aware_mesh</code>; across slices its outermost dimension crosses DCN, so make that data parallelism and shard within each slice.</li>
+<li>Launch with <code>eval $(python3 -m torch.tpu.distributed | sed 's/^/export /')</code> and <code>torchrun</code> on one host, or the <code>--nnodes</code> and <code>--node_rank</code> form on several; rehearse the logic on CPU with <code>gloo</code>.</li>
+<li>Trust a distributed run when its collectives in XProf take about what the cost model predicts, and when its measured scaling efficiency matches the efficiency the model predicted. <a href="../ch14-fsdp-torchtitan/">Chapter 14</a> applies all of this to FSDP and TorchTitan.</li>
+</ul>
+<h2 id="references">References<a class="headerlink" href="#references" title="Permanent link">¶</a></h2>
+<ul>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/distributed_support/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU distributed support</a>: the <code>tpu_dist</code> backend, skinny collectives, <code>spmd_safe</code>, the handshake stages, the launch environment, <code>topology_aware_mesh</code> and multi-slice layout</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/tree/main/src/torch_tpu/_internal/distributed/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU distributed runtime source</a>: <code>topology_aware_mesh</code>, <code>set_tpu_launch_env</code>, <code>spmd_safe</code> and the uneven-sharding warning of <code>DTensor.from_local</code></li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/main/src/torch_tpu/_internal/compile/split_compiler.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU <code>split_compiler.py</code></a>: the <code>COMPILE_STAGE</code> and <code>DISPATCH_STAGE</code> handshakes</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/blob/main/csrc/distributed/process_group_tpu.h?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU <code>process_group_tpu.h</code></a>: <code>ProcessGroupTpu</code> and the collectives it implements</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/get_started_on_gke/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Get started with TorchTPU on GKE</a>: <code>TORCH_TPU_TOPOLOGY</code> for a v7x host</li>
+<li><a href="https://github.com/google-pytorch/torch_tpu/tree/main/examples/tensor_parallel/manual/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU manual tensor-parallel example</a>: the multi-host launch script</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/case_studies_fsdp/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">FSDP best practices</a>: compiling the whole step, divisible sharded dimensions, HSDP across DCN</li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/intro_to_torchtpu/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Introduction to TorchTPU</a></li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/api_reference/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTPU API Reference</a></li>
+<li><a href="https://torchtpu.readthedocs.io/en/0.2.0/performance_profiling_with_xprof/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Performance profiling with XProf</a>: <code>worker_rank</code></li>
+<li><a href="https://www.anyscale.com/blog/announcing-ray-support-native-pytorch-google-tpu?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Announcing Ray support for PyTorch on Google TPUs</a></li>
+<li><a href="https://jax-ml.github.io/scaling-book/sharding/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Sharded Matrices and How to Multiply Them</a>: sharding notation, ring collective costs, hop latency, collective matmul</li>
+<li><a href="https://jax-ml.github.io/scaling-book/training/?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">How to Parallelize a Transformer for Training</a>: communication per layer for DP, FSDP and TP and their compute-bound thresholds</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-sprint-26h4/blob/main/code/sample_03_torchtitan_simple_fsdp_scan_and_ray_grpo.py?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">TorchTitan, SimpleFSDP and Ray GRPO sample</a>: distributed setup and a SimpleFSDP-style layer that runs on CPU</li>
+<li><a href="https://github.com/ainaomotayo/torchtpu-book/tree/main/code/ch13_collectives?utm_campaign=deveco_gdemembers&amp;utm_source=deveco">Companion code for this chapter</a></li>
+</ul>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden="">
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"></path></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer">
+        
+          
+          <a href="../" class="md-footer__link md-footer__link--prev" aria-label="Previous: Part IV Train at scale">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"></path></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Part IV Train at scale
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../ch14-fsdp-torchtitan/" class="md-footer__link md-footer__link--next" aria-label="Next: FSDP and TorchTitan on TPU">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                FSDP and TorchTitan on TPU
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"></path></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.tabs", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "toc.follow", "search.highlight", "search.suggest", "content.code.copy", "content.tabs.link", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js"></script>
+      
+    
+  
+<script id="init-glightbox">const lightbox = GLightbox({"touchNavigation": true, "loop": false, "zoomable": true, "draggable": false, "openEffect": "zoom", "closeEffect": "zoom", "slideEffect": "slide"});
+document$.subscribe(()=>{ lightbox.reload(); });
+</script></body></html>
