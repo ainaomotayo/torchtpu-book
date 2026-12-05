@@ -1,0 +1,172 @@
+# One vLLM-TorchTPU engine across two TPU7x hosts: a 2x2x2 slice, 8 chips, 16 devices, TP=16 with
+# expert parallelism. LeaderWorkerSet creates, schedules and restarts the two pods together; the
+# leader (worker index 0) serves HTTP on 8000 and the worker runs --headless. Only the leader carries
+# the llm-d.ai/inferenceServing label, so the InferencePool, and with it the EPP, sees one endpoint
+# per engine.
+# Sources:
+#   https://llm-d.ai/docs/infrastructure/providers/gke/tpu   tpu7x-standard-4t x 2: tpu7x / 2x2x2,
+#       google.com/tpu: 4 per pod, 16 devices, --tensor-parallel-size=16, "one pod per host, started
+#       together via LeaderWorkerSet"; ICI carries traffic between the hosts of a slice
+#   https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/user_guide/multihost/
+#       Mode A: --nnodes 2, --node-rank, --master-addr, --master-port 29500, --headless on ranks 1..N-1
+#   https://llm-d.ai/docs/architecture/model-server-orchestration/leaderworkerset   leaderTemplate and
+#       workerTemplate, size, LWS_LEADER_ADDRESS and LWS_WORKER_INDEX injected into every pod
+#   https://llm-d.ai/docs/well-lit-paths/foundations/tiered-prefix-cache   "On TPU multi-host only
+#       LeaderWorkerSet leaders (worker-index 0) serve :8000"; the multi-host variant runs TP=16, EP,
+#       fp8 KV and a 262k context
+#   https://llm-d.ai/docs/well-lit-paths/foundations/pd-disaggregation   with prefix caching on, this
+#       hybrid model needs --mamba-cache-mode=align, TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL=1,
+#       --block-size=4352 and --prefix-cache-retention-interval=0; PYTHONHASHSEED=0
+apiVersion: leaderworkerset.x-k8s.io/v1
+kind: LeaderWorkerSet
+metadata:
+  name: qwen35-multihost
+  namespace: llm-d-multihost
+spec:
+  replicas: 1
+  leaderWorkerTemplate:
+    size: 2
+    leaderTemplate:
+      metadata:
+        labels:
+          llm-d.ai/inferenceServing: "true"
+          llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+          llm-d.ai/engine-type: vllm
+        annotations:
+          cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      spec:
+        # Drain budget from the graceful-shutdown guide: preStop 15 s + --shutdown-timeout 45 s + 15 s teardown.
+        terminationGracePeriodSeconds: 75
+        nodeSelector:
+          cloud.google.com/gke-tpu-accelerator: tpu7x
+          cloud.google.com/gke-tpu-topology: 2x2x2
+        containers:
+        - name: modelserver
+          image: vllm/vllm-torchtpu:v0.29.0
+          command: ["vllm"]
+          args:
+          - serve
+          - Qwen/Qwen3.5-397B-A17B-FP8
+          - --tensor-parallel-size=16
+          - --enable-expert-parallel
+          - --kv-cache-dtype=fp8
+          - --max-model-len=262144
+          - --block-size=4352
+          - --mamba-cache-mode=align
+          - --enable-prefix-caching
+          - --prefix-cache-retention-interval=0
+          - --nnodes=2
+          - --node-rank=0
+          - --master-addr=$(LWS_LEADER_ADDRESS)
+          - --master-port=29500
+          - --port=8000
+          - --shutdown-timeout=45
+          env:
+          - name: TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL
+            value: "1"
+          - name: PYTHONHASHSEED
+            value: "0"
+          - name: HF_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: llm-d-hf-token
+                key: HF_TOKEN
+          ports:
+          - name: http
+            containerPort: 8000
+          resources:
+            requests:
+              google.com/tpu: "4"
+            limits:
+              google.com/tpu: "4"
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 15
+          startupProbe:
+            # /v1/models answers only after the model is loaded; /health is process liveness (readiness probe guide).
+            # Budget: weight load plus cold XLA compilation. Size it above your measured worst cold start.
+            httpGet:
+              path: /v1/models
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 120
+          readinessProbe:
+            httpGet:
+              path: /v1/models
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          volumeMounts:
+          - name: model-cache
+            mountPath: /root/.cache/huggingface
+        volumes:
+        - name: model-cache
+          hostPath:
+            path: /var/cache/huggingface
+            type: DirectoryOrCreate
+    workerTemplate:
+      metadata:
+        labels:
+          llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+        annotations:
+          cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+      spec:
+        # Drain budget from the graceful-shutdown guide: preStop 15 s + --shutdown-timeout 45 s + 15 s teardown.
+        terminationGracePeriodSeconds: 75
+        nodeSelector:
+          cloud.google.com/gke-tpu-accelerator: tpu7x
+          cloud.google.com/gke-tpu-topology: 2x2x2
+        containers:
+        - name: modelserver
+          image: vllm/vllm-torchtpu:v0.29.0
+          command: ["vllm"]
+          args:
+          - serve
+          - Qwen/Qwen3.5-397B-A17B-FP8
+          - --tensor-parallel-size=16
+          - --enable-expert-parallel
+          - --kv-cache-dtype=fp8
+          - --max-model-len=262144
+          - --block-size=4352
+          - --mamba-cache-mode=align
+          - --enable-prefix-caching
+          - --prefix-cache-retention-interval=0
+          - --nnodes=2
+          - --node-rank=$(LWS_WORKER_INDEX)
+          - --master-addr=$(LWS_LEADER_ADDRESS)
+          - --master-port=29500
+          - --headless
+          env:
+          - name: TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL
+            value: "1"
+          - name: PYTHONHASHSEED
+            value: "0"
+          - name: HF_TOKEN
+            valueFrom:
+              secretKeyRef:
+                name: llm-d-hf-token
+                key: HF_TOKEN
+          resources:
+            requests:
+              google.com/tpu: "4"
+            limits:
+              google.com/tpu: "4"
+          volumeMounts:
+          - name: model-cache
+            mountPath: /root/.cache/huggingface
+        volumes:
+        - name: model-cache
+          hostPath:
+            path: /var/cache/huggingface
+            type: DirectoryOrCreate

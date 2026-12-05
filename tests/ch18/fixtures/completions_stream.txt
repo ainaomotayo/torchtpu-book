@@ -1,0 +1,12 @@
+data: {"id":"cmpl-1","object":"text_completion","choices":[{"index":0,"text":" Paris","finish_reason":null}]}
+
+data: {"id":"cmpl-1","object":"text_completion","choices":[{"index":0,"text":",","finish_reason":null}]}
+
+data: {"id":"cmpl-1","object":"text_completion","choices":[{"index":0,"text":" and it","finish_reason":null}]}
+
+data: {"id":"cmpl-1","object":"text_completion","choices":[{"index":0,"text":" is","finish_reason":"length"}]}
+
+data: {"id":"cmpl-1","object":"text_completion","choices":[],"usage":{"prompt_tokens":5,"completion_tokens":4}}
+
+data: [DONE]
+

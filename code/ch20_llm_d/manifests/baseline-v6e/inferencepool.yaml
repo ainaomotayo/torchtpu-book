@@ -1,0 +1,28 @@
+# The InferencePool: which pods the EPP may pick (a label selector in this namespace), which port
+# they serve on, and which EPP to call. Every targetPort is a separate endpoint (podIP:port), up to 8.
+# Sources: https://llm-d.ai/docs/api-reference/inferencepool (fields, failureMode defaults to FailClose),
+#          https://llm-d.ai/docs/architecture/router/inferencepool (selector-based discovery, ext-proc
+#          attachment), https://llm-d.ai/docs/infrastructure/gateway/gke (the EPP Service serves the
+#          ext-proc port 9002).
+# The EPP Deployment and its Service come from the llm-d router Helm chart
+# (oci://ghcr.io/llm-d/charts/llm-d-router-gateway, https://llm-d.ai/docs/api-reference/artifacts),
+# which also creates an InferencePool; this file spells the object out so you can read and adapt it.
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: qwen3-32b-pool
+  namespace: llm-d-baseline
+spec:
+  selector:
+    matchLabels:
+      llm-d.ai/inferenceServing: "true"
+      llm-d.ai/model: Qwen-Qwen3-32B
+  targetPorts:
+  - number: 8000
+  endpointPickerRef:
+    name: qwen3-32b-pool-epp
+    port:
+      number: 9002
+    # FailClose (the default) rejects requests while the EPP is down; FailOpen forwards them without
+    # a routing decision, which keeps traffic flowing but drops prefix affinity until it returns.
+    failureMode: FailClose

@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "host": "host-0",
+  "python": "3.12.3",
+  "torch_tpu": "0.2.0",
+  "autoload": null,
+  "vfio_entries": ["0", "1", "2", "3", "vfio"],
+  "torch": "2.11.0+cpu",
+  "cuda": null,
+  "accelerator": "tpu",
+  "device_count": 4,
+  "device_name": "TPU v6e",
+  "devices_per_chip": 1,
+  "checksum": 23.4567
+}

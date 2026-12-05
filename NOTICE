@@ -1,0 +1,99 @@
+TorchTPU Book
+Copyright 2026 the TorchTPU Book contributors
+
+This product is licensed under the Apache License 2.0 (code, see LICENSE) and
+CC BY 4.0 (prose and images, see LICENSE-CONTENT).
+
+Third-party code copied into this repository is recorded below, with its
+origin and license.
+
+Code from torchtpu-sprint-26h4
+------------------------------
+Origin: https://github.com/ainaomotayo/torchtpu-sprint-26h4
+Copyright 2026 Omotayo Aina. Licensed under the Apache License, Version 2.0.
+
+  code/samples/sample_01_torchtpu_execution_xprof_and_pallas.py   from code/
+  code/samples/sample_02_vllm_sglang_agentic_serving_and_raiden.py from code/
+  code/samples/sample_03_torchtitan_simple_fsdp_scan_and_ray_grpo.py from code/
+  code/samples/agent_suite/ (scripts, requests, results, workflow)  from code/agent_suite/
+  tests/samples/test_*.py                                          from tests/
+
+The copies carry an added Apache 2.0 header in each Python file, minor edits to
+comments and identifiers, and, in the tests, paths changed from code/ to code/samples/ and the optional
+tpu-agent-suite checkout read from the TPU_AGENT_SUITE_REPO environment variable.
+tests/samples/conftest.py is new in this repository.
+
+code/samples/agent_suite/schemas/*.json are unmodified copies of the request and
+result schemas from tpu-agent-suite v0.7.0
+(https://github.com/google-pytorch/tpu-agent-suite, Apache License 2.0), as
+vendored in torchtpu-sprint-26h4; see code/samples/agent_suite/schemas/NOTICE.md.
+
+Code adapted from torchtpu-sprint-26h4
+--------------------------------------
+These book scripts adapt (rewrite, not copy verbatim) pieces of
+code/sample_01_torchtpu_execution_xprof_and_pallas.py from the same repository,
+under the same Apache License 2.0:
+
+  code/ch02_rooflines/roofline.py      device name table (CHIP_SPECS)
+  code/ch04_execution/modes.py         step_with_host_sync, step_sync_free and
+                                       the counting Dynamo backend (CompileCounter)
+  code/ch05_memory/padding.py          tile rule from tile_padding_report
+  code/ch07_dynamic_shapes/bucketing.py static cache pattern and counting backend
+  code/ch09_porting/                   Part 2 (Hugging Face) helpers, rewritten:
+                                       load_hf_causal_lm_on_tpu, generate_with_static_cache,
+                                       count_hf_decode_compilations, ragged_dot_reference,
+                                       ragged_dot_experts_reference, the experts registration
+                                       functions, moe_decode_weight_bytes,
+                                       tensor_parallel_linear_parity,
+                                       build_tp_diffusers_pipeline; and from Part 1,
+                                       cpu_vs_tpu_parity and CompileCounter
+  code/ch12_pallas/kernel.py           build_pallas_fused_rmsnorm_swiglu, with a second
+                                       grid axis over the intermediate dimension
+  code/ch12_pallas/tiles.py            plan_pallas_tiles (as plan_tiles)
+  code/ch12_pallas/reference.py        fused_rmsnorm_swiglu_reference
+  code/ch26_agents/gate_demo.py        fused_rmsnorm_swiglu_reference, rewritten one row
+                                       block at a time (as blocked_fused_rmsnorm_swiglu);
+                                       the script imports code/samples/agent_suite/ for
+                                       everything else
+
+These book scripts adapt (rewrite, not copy verbatim) pieces of
+code/sample_03_torchtitan_simple_fsdp_scan_and_ray_grpo.py from the same
+repository, under the same Apache License 2.0:
+
+  code/ch14_fsdp/simple_fsdp_demo.py   _GatherInParamDtypeReduceInReduceDtype and
+                                       SimpleFSDPLinear (as _GatherReduce and
+                                       ShardedLinear), functional_adamw and the
+                                       CpuWholeStepTrainer trace
+  code/ch14_fsdp/fsdp_memory.py        fsdp_bytes_per_step (as fsdp_comm_bytes_per_step)
+  code/ch15_rl/grpo_loop.py            ToyPolicy, RolloutWorker, TrainerWorker,
+                                       grpo_policy_loss and RayTpuGrpoPipeline (as
+                                       GrpoLoop)
+  code/ch15_rl/advantages.py           group_relative_advantages (as grpo_advantages,
+                                       rewritten in plain Python)
+
+These book scripts adapt (rewrite, not copy verbatim) pieces of
+code/sample_02_vllm_sglang_agentic_serving_and_raiden.py from the same
+repository, under the same Apache License 2.0:
+
+  code/ch18_vllm/launch_profiles.py    token_buckets, padded_len and the validated
+                                       ServingProfile idea (as Profile, Launch,
+                                       validate and build)
+  code/ch18_vllm/client.py             the streaming TTFT/TPOT timing of
+                                       MultiTurnAgenticClient.chat (as timed_stream
+                                       and stream_completion) and MockOpenAIServer
+                                       (as FakeStreamingServer)
+  code/ch19_sglang/launch_profiles.py  the SGLang branch of ServingProfile.validate
+                                       (SEQ_ALONG_LANE and block-major KV checks)
+  code/ch19_sglang/agentic_client.py   MultiTurnAgenticClient (as AgentSession and
+                                       timed_chat_stream), PrefixCacheSim and
+                                       MockOpenAIServer (as RadixTree and
+                                       FakeSGLangServer, rewritten as a token
+                                       radix tree)
+  code/ch20_llm_d/manifests/           generate_llmd_gke_manifests (DisaggregatedSet,
+                                       LeaderWorkerSet, InferencePool,
+                                       InferenceObjective, EndpointPickerConfig and
+                                       Raiden controller objects), rewritten as YAML
+                                       files that follow the llm-d 1.0 guides
+  code/ch20_llm_d/validate_manifests.py  the EXPECTED_KINDS check of validate_manifests,
+                                       extended with TPU shape, pool, EPP config and
+                                       connector checks

@@ -1,0 +1,38 @@
+# EndpointPickerConfig for prefix-aware and load-aware routing (aggregated serving: every pod runs
+# both prefill and decode). It is not a CRD: the EPP reads it once at startup from --config-file
+# (mount this ConfigMap at /etc/epp/epp-config.yaml), and a change needs an EPP restart.
+# Sources: https://llm-d.ai/docs/architecture/router/configuration (the recommended production profile:
+#          prefix-cache-scorer 3.0, kv-cache-utilization-scorer 2.0, queue-scorer 2.0; the
+#          approx-prefix-cache-producer parameters; max-score-picker is injected when no picker is
+#          referenced), https://llm-d.ai/docs/architecture/router/scheduling (plugin names).
+# Same profile as baseline-v6e, with the producer matched to the engine: the llm-d TPU7x router values
+# "set 4352-token router blocks (the engines' --block-size) and a 262k match window"
+# (https://llm-d.ai/docs/well-lit-paths/foundations/tiered-prefix-cache). Router blocks that differ from
+# the engine's blocks make the router's prefix estimate disagree with what the engine can reuse.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qwen35-multihost-pool-epp-config
+  namespace: llm-d-multihost
+data:
+  epp-config.yaml: |
+    apiVersion: llm-d.ai/v1
+    kind: EndpointPickerConfig
+    plugins:
+    - type: prefix-cache-scorer
+    - type: approx-prefix-cache-producer
+      parameters:
+        blockSizeTokens: 4352
+        maxPrefixTokensToMatch: 262144
+        lruCapacityPerServer: 31250
+    - type: kv-cache-utilization-scorer
+    - type: queue-scorer
+    schedulingProfiles:
+    - name: default
+      plugins:
+      - pluginRef: prefix-cache-scorer
+        weight: 3.0
+      - pluginRef: kv-cache-utilization-scorer
+        weight: 2.0
+      - pluginRef: queue-scorer
+        weight: 2.0

@@ -1,0 +1,56 @@
+# EndpointPickerConfig for prefill/decode disaggregation. disagg-profile-handler runs the profile
+# named "decode" first, asks the decider whether this request's uncached suffix on that decode pod is
+# worth a remote prefill, and only then runs the profile named "prefill". The decode endpoint is
+# where the proxy sends the request; the prefill endpoint travels in the x-llm-d-prefiller-host-port
+# header to the decode pod's routing sidecar.
+# Sources: https://llm-d.ai/docs/architecture/disaggregation/pd-disaggregation (handler, decider, role
+#          filters, profile names prefill and decode), https://llm-d.ai/docs/architecture/router/scheduling
+#          (prefill-filter, decode-filter, scorers), https://llm-d.ai/docs/operations/disaggregation/sglang
+#          (disagg-profile-handler's deciders.prefill; prefix-based-pd-decider's nonCachedTokens,
+#          default 0, which selects decode-only for every request),
+#          https://llm-d.ai/docs/well-lit-paths/foundations/pd-disaggregation (token-load-scorer for prefill,
+#          active-request-scorer for decode; the TPU7x router values hash prefixes on the engines' 4352-token blocks and track
+#          the 262k context). The vLLM decode engine can prefill locally, so a conditional decider is allowed;
+#          an SGLang decode pool must use always-disagg-pd-decider instead.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qwen35-pd-pool-epp-config
+  namespace: llm-d-pd
+data:
+  epp-config.yaml: |
+    apiVersion: llm-d.ai/v1
+    kind: EndpointPickerConfig
+    plugins:
+    - type: prefill-filter
+    - type: decode-filter
+    - type: prefix-cache-scorer
+    - type: approx-prefix-cache-producer
+      parameters:
+        blockSizeTokens: 4352
+        maxPrefixTokensToMatch: 262144
+        lruCapacityPerServer: 31250
+    - type: token-load-scorer
+    - type: active-request-scorer
+    - type: prefix-based-pd-decider
+      parameters:
+        nonCachedTokens: 2048
+    - type: disagg-profile-handler
+      parameters:
+        deciders:
+          prefill: prefix-based-pd-decider
+    schedulingProfiles:
+    - name: prefill
+      plugins:
+      - pluginRef: prefill-filter
+      - pluginRef: prefix-cache-scorer
+        weight: 3.0
+      - pluginRef: token-load-scorer
+        weight: 2.0
+    - name: decode
+      plugins:
+      - pluginRef: decode-filter
+      - pluginRef: prefix-cache-scorer
+        weight: 2.0
+      - pluginRef: active-request-scorer
+        weight: 1.0

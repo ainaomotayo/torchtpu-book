@@ -1,0 +1,57 @@
+{
+  "title": "Muse Glimmer 30B, pure-PyTorch FSDP training step, one v7x host",
+  "kind": "training",
+  "note": "Every value is transcribed from the document named next to it. Bare file names (README.md, worker.py, model_fsdp.py, batchv1_job.yaml) are in https://github.com/google-pytorch/torch_tpu/tree/main/examples/muse_glimmer_30b/pure_pytorch_fsdp_trainloop; chapter references are to this book.",
+  "workload": {
+    "model": {"value": "Muse Glimmer 30B, full 52-layer model, pure PyTorch, no custom kernels",
+              "source": "README.md"},
+    "step": {"value": "forward, chunked fused LM head and loss, backward, AdamW step, zero_grad; random tokens already on the device",
+             "source": "worker.py (run(), fake dataloader)"},
+    "tokens_per_step": {"value": 40960, "per": "rank",
+                        "source": "worker.py and model_fsdp.py Config: batch_size 8 (local, per rank) x seq_len 5120"},
+    "precision": {"value": "bf16 parameters, gradients and AdamW state (torch.set_default_dtype(torch.bfloat16)); fp32 RMSNorms",
+                  "source": "worker.py; chapter 16 (What the memory estimate assumes)"},
+    "compile": {"value": "torch.compile per decoder layer, backend tpu, dynamic=False; activation checkpointing inside each compiled layer",
+                "source": "https://github.com/google-pytorch/torch_tpu/blob/main/docs/case_studies_muse_glimmer_30b_training.md"}
+  },
+  "hardware": {
+    "accelerator": {"value": "TPU v7x (Ironwood), 4 chips on one host, 8 PyTorch devices (TensorCores), one rank per device",
+                    "source": "README.md (4x Ironwood TPUs, i.e. 8 TensorCores); chapter 1 (two devices per v7x chip)"},
+    "topology": {"value": "2x2x1, GKE node pool with gke-tpu-accelerator tpu7x",
+                 "source": "batchv1_job.yaml (cloud.google.com/gke-tpu-topology: 2x2x1)"},
+    "rate_unit": {"value": "per rank (per device); multiply by 2 for per chip",
+                  "source": "worker.py prints Local TPS from rank 0; chapter 16 (Per device or per chip)"}
+  },
+  "software": {
+    "image": {"value": "us-docker.pkg.dev/ml-oss-artifacts-published/torch-tpu-public-release-container/torch-tpu:latest",
+              "source": "batchv1_job.yaml (image)"},
+    "versions": {"value": null,
+                 "source": "not stated: the job pulls the floating tag latest and prints no PyTorch or TorchTPU version"}
+  },
+  "method": {
+    "timer": {"value": "time.perf_counter() around one step, then torch.accelerator.synchronize(), on rank 0 only",
+              "source": "worker.py (the Run loop)"},
+    "excluded": {"value": "model build, weight init and input creation (synchronized before timing); step 0, which compiles",
+                 "source": "worker.py (# Exclude from measurements); README.md (Run 0 is when torch.compile does the compilation work)"},
+    "repetitions": {"value": "one job, 5 steps",
+                    "source": "worker.py (for i in range(5)); README.md log"},
+    "timings": {"unit": "s", "warmup": 1,
+                "values": [51.387, 17.040, 17.202, 17.101, 17.073],
+                "source": "README.md job log, Run 0 to Run 4"}
+  },
+  "efficiency": {
+    "convention": {"value": "6N, N = matmul parameters without the embedding table (26,509,949,440); attention and recompute not counted",
+                   "source": "chapter 16 (code/ch16_case_study/estimate.py param_counts()['active'])"},
+    "params": {"value": 26509949440, "source": "chapter 16 (code/ch16_case_study/estimate.py)"},
+    "peak_flops": {"value": 1.1535e15, "per": "device",
+                   "source": "chapter 1 and code/ch16_case_study/mfu.py: 2,307 TFLOP/s bf16 per v7x chip, half per device"}
+  },
+  "published": {
+    "claim": {"value": "about 2400 to 2800 TPS per rank (19k to 22k total) at sequence length 5120; ~5.6k TPS per TPU with 38% MFU",
+              "source": "https://github.com/google-pytorch/torch_tpu/blob/main/docs/case_studies_muse_glimmer_30b_training.md; https://pytorch.org/blog/introducing-torchtpu/ (Case Study 2)"}
+  },
+  "correctness": {
+    "parity": {"value": null,
+               "source": "not stated: the example seeds each rank differently (torch.manual_seed(42 + rank)) and reports no loss or parity check; it is a throughput demonstration (chapter 16)"}
+  }
+}

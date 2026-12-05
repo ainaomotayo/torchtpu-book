@@ -1,0 +1,19 @@
+{
+  "_note": "Hand-written example in the shape check_env.py emits on a single-device v6e run. It exercises the validator on a machine without a TPU. The values are illustrative, not measured: the device name follows the example in torch_tpu/docs/api_reference.md, HBM per device is v6e's 32 GiB from chapter 1, and the default-precision error is the CPU simulation of one bf16 pass printed by --cpu-smoke. Replace it with your own report (--json) to check a real machine.",
+  "schema": 1,
+  "torch": "2.11.0",
+  "torch_tpu": "0.2.1",
+  "accelerator": "tpu",
+  "device_used": "tpu",
+  "device_count": 1,
+  "current_device_index": 0,
+  "device_name": "TPU v6e",
+  "devices_per_chip": 1,
+  "hbm_bytes_per_device": 34359738368,
+  "eager_mode": "EagerMode.DEFER_NEVER",
+  "tensor_device": "tpu:0",
+  "result_device": "tpu:0",
+  "dist_backend": null,
+  "matmul_rel_err_default": 0.00235,
+  "matmul_rel_err_highest": 1e-06
+}

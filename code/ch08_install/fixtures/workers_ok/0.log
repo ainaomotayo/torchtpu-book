@@ -1,0 +1,2 @@
+  verdict: PASS
+PREFLIGHT host=host-0 python=3.12.3 torch=2.11.0+cpu torch_tpu=0.2.0 accelerator=tpu devices=4 name='TPU v6e' status=PASS

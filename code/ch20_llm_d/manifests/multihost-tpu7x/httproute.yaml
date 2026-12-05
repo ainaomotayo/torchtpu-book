@@ -1,0 +1,23 @@
+# Route every path on the Gateway to the InferencePool. Because the backend is an InferencePool and
+# not a Service, the proxy parks each request and asks the pool's EPP which pod should serve it.
+# Source: https://llm-d.ai/docs/architecture/router/proxy (example HTTPRoute).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: qwen35-multihost-route
+  namespace: llm-d-multihost
+spec:
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: llm-d-inference-gateway
+  rules:
+  - backendRefs:
+    - group: inference.networking.k8s.io
+      kind: InferencePool
+      name: qwen35-multihost-pool
+      port: 8000
+    matches:
+    - path:
+        type: PathPrefix
+        value: /

@@ -1,0 +1,21 @@
+# The pool for the multi-host engine. Its selector matches only the LeaderWorkerSet leader, which
+# serves HTTP on 8000; the headless worker has no inferenceServing label and is never a candidate.
+# Sources: https://llm-d.ai/docs/api-reference/inferencepool,
+#          https://llm-d.ai/docs/well-lit-paths/foundations/tiered-prefix-cache (leaders serve :8000).
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: qwen35-multihost-pool
+  namespace: llm-d-multihost
+spec:
+  selector:
+    matchLabels:
+      llm-d.ai/inferenceServing: "true"
+      llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+  targetPorts:
+  - number: 8000
+  endpointPickerRef:
+    name: qwen35-multihost-pool-epp
+    port:
+      number: 9002
+    failureMode: FailClose

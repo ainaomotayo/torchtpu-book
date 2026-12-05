@@ -1,0 +1,4 @@
+TPU Initialization complete. Primary device: tpu:0
+cpu_tensor is on: cpu
+tpu_tensor is on: tpu:0
+direct_tpu_tensor is on: tpu:0

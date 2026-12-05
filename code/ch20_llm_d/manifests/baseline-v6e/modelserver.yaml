@@ -1,0 +1,130 @@
+# Two vLLM-TorchTPU replicas of Qwen/Qwen3-32B, one per TPU v6e 2x4 slice (ct6e-standard-8t, one
+# host, 8 chips, 8 devices, TP=8): the shape of the llm-d optimized-baseline tpu/v6 overlay.
+# Sources:
+#   https://llm-d.ai/docs/infrastructure/providers/gke/tpu
+#       node selectors cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice and
+#       cloud.google.com/gke-tpu-topology: 2x4 with google.com/tpu: 8 ("All three must agree with the
+#       node's machine type, or the pod stays Pending without a clear error"); TP x DP = devices;
+#       image vllm/vllm-torchtpu:v0.29.0; weights cached on the node at /var/cache/huggingface;
+#       persist the compile cache and size startupProbe for a cold compile
+#   https://llm-d.ai/docs/well-lit-paths/foundations/optimized-baseline   tpu/v6: 2 replicas x 8 chips,
+#       TP=8, Qwen/Qwen3-32B, 16k context
+#   https://llm-d.ai/docs/well-lit-paths/foundations/precise-prefix-cache-routing
+#       safe-to-evict "false" under the OPTIMIZE_UTILIZATION autoscaler profile, strategy Recreate
+#       because TPU node pools are fixed-size, boot disk of at least 200 GB for Qwen3-32B on v6e
+#   https://llm-d.ai/docs/architecture/model-servers/vllm   pod labels, /metrics and /health on 8000,
+#       --enable-prefix-caching
+#   https://llm-d.ai/docs/getting-started/quickstart        the llm-d-hf-token Secret with key HF_TOKEN
+#   book chapter 18                                     the three compile cache roots
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen3-32b-v6e
+  namespace: llm-d-baseline
+spec:
+  replicas: 2
+  # Recreate: TPU node pools are fixed-size, so no surge pod can schedule. Cost: every template change
+  # deletes all old pods first, a full outage until the new pods load and compile (chapter 21, rollouts).
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: qwen3-32b-v6e
+  template:
+    metadata:
+      labels:
+        app: qwen3-32b-v6e
+        llm-d.ai/inferenceServing: "true"
+        llm-d.ai/model: Qwen-Qwen3-32B
+        llm-d.ai/engine-type: vllm
+        llm-d.ai/role: prefill-decode
+      annotations:
+        cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+    spec:
+      # Drain budget from the graceful-shutdown guide: preStop 15 s + --shutdown-timeout 45 s + 15 s teardown.
+      terminationGracePeriodSeconds: 75
+      nodeSelector:
+        cloud.google.com/gke-tpu-accelerator: tpu-v6e-slice
+        cloud.google.com/gke-tpu-topology: 2x4
+      containers:
+      - name: modelserver
+        image: vllm/vllm-torchtpu:v0.29.0
+        command: ["vllm"]
+        args:
+        - serve
+        - Qwen/Qwen3-32B
+        - --tensor-parallel-size=8
+        - --max-model-len=16384
+        - --enable-prefix-caching
+        - --gpu-memory-utilization=0.90
+        - --port=8000
+        - --shutdown-timeout=45
+        env:
+        - name: HF_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: llm-d-hf-token
+              key: HF_TOKEN
+        - name: VLLM_XLA_CACHE_PATH
+          value: /mnt/cache/xla
+        - name: TORCH_TPU_TIER3_COMPILATION_CACHE_ROOT
+          value: /mnt/cache/torch_tpu
+        - name: VLLM_CACHE_ROOT
+          value: /mnt/cache/vllm
+        ports:
+        - name: http
+          containerPort: 8000
+        lifecycle:
+          preStop:
+            sleep:
+              seconds: 15
+        resources:
+          requests:
+            google.com/tpu: "8"
+          limits:
+            google.com/tpu: "8"
+        startupProbe:
+          # /v1/models answers only after the model is loaded; /health is process liveness (readiness probe guide).
+          # Budget: weight load plus cold XLA compilation. Size it above your measured worst cold start.
+          httpGet:
+            path: /v1/models
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 30
+          timeoutSeconds: 5
+          failureThreshold: 120
+        readinessProbe:
+          httpGet:
+            path: /v1/models
+            port: 8000
+          periodSeconds: 5
+          timeoutSeconds: 2
+          failureThreshold: 3
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        volumeMounts:
+        - name: model-cache
+          mountPath: /root/.cache/huggingface
+        - name: compile-cache
+          mountPath: /mnt/cache
+        - name: dshm
+          mountPath: /dev/shm
+      volumes:
+      - name: model-cache
+        hostPath:
+          path: /var/cache/huggingface
+          type: DirectoryOrCreate
+      - name: compile-cache
+        # Node-local so a restarted pod on the same node reuses its executables; the host path name
+        # is this book's choice.
+        hostPath:
+          path: /var/cache/vllm-torchtpu-compile
+          type: DirectoryOrCreate
+      - name: dshm
+        emptyDir:
+          medium: Memory

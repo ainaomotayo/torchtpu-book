@@ -1,0 +1,10 @@
+# torch is installed from the CPU wheel index (laptops and CI have no accelerator).
+--extra-index-url https://download.pytorch.org/whl/cpu
+mkdocs-material>=9.5
+pymdown-extensions
+mkdocs-glightbox>=0.5
+pyyaml
+numpy>=1.26
+pytest>=8
+jsonschema
+torch

@@ -1,0 +1,33 @@
+{
+  "title": "Synthetic serving fixture (chapter 21), rendered to show the serving half of the template",
+  "kind": "serving",
+  "note": "SYNTHETIC: the per-request records are chapter 21's fixture, not a measurement, and the run duration below is a fixture value. Use this file as a template: replace every value and source with your own run's.",
+  "workload": {
+    "model": {"value": "Qwen/Qwen3-32B (the model of chapter 20's baseline deployment)",
+              "source": "code/ch20_llm_d/manifests/baseline-v6e/ (chapter 20)"},
+    "dataset": {"value": "synthetic per-request records", "source": "code/ch21_operating/fixtures/bench_healthy.json (note field)"},
+    "isl_osl": {"value": "256 output tokens for most requests; input length not recorded in the fixture",
+                "source": "code/ch21_operating/fixtures/bench_healthy.json (completion_tokens)"},
+    "concurrency": {"value": null, "source": "not recorded in the fixture"}
+  },
+  "hardware": {
+    "accelerator": {"value": null, "source": "synthetic: no hardware"},
+    "topology": {"value": null, "source": "synthetic: no hardware"}
+  },
+  "software": {
+    "versions": {"value": null, "source": "synthetic: no server"}
+  },
+  "method": {
+    "client": {"value": "per-request TTFT and TPOT in ms, chapter 19 agentic_client.py run --json format",
+               "source": "code/ch21_operating/slo_check.py (input format)"},
+    "excluded": {"value": "nothing excluded", "source": "fixture"},
+    "repetitions": {"value": "one run", "source": "fixture"},
+    "records": {"value": "../../ch21_operating/fixtures/bench_healthy.json", "source": "chapter 21 fixture, path relative to this spec"},
+    "duration_s": {"value": 60.0, "source": "fixture value (synthetic)"}
+  },
+  "slo": {
+    "ttft_ms": {"value": 3000.0, "source": "https://llm-d.ai/docs/operations/autoscaling/slo-aware (P90 TTFT under 3 s), via chapter 21"},
+    "tpot_ms": {"value": 100.0, "source": "https://llm-d.ai/docs/operations/autoscaling/slo-aware (P90 TPOT under 100 ms), via chapter 21"},
+    "quantile": {"value": 90, "source": "same guide: the SLO is stated at P90"}
+  }
+}

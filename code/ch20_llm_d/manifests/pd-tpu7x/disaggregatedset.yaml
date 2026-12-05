@@ -1,0 +1,279 @@
+# Prefill/decode disaggregation of Qwen/Qwen3.5-397B-A17B-FP8 on TPU7x, one 2x2x1 slice per pod
+# (tpu7x-standard-4t: 4 chips, 8 devices). Prefill runs prefill context parallelism PCP=8 (TP=1,
+# expert parallel); decode runs DP=8 (TP=1, expert parallel). TPU Sync reshards the KV cache from the
+# 8 prefill shards onto the 8 decode engines. Each role is a child LeaderWorkerSet of size 1 that the
+# DisaggregatedSet rolls out together.
+# Sources:
+#   https://llm-d.ai/docs/well-lit-paths/foundations/pd-disaggregation, TPU7x Qwen3.5-397B (tpu/v7):
+#       PCP=8 -> DP=8; prefill TPUMultiConnector wrapping TPURaidenOffloadingConnector (64 GiB host
+#       tier) "followed by" TPURaidenConnector (kv_producer), "the first child has the higher
+#       priority"; decode TPURaidenConnector (kv_consumer); --mamba-cache-mode=align,
+#       TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL=1, --block-size=4352 on both roles,
+#       --prefix-cache-retention-interval=0, PYTHONHASHSEED=0; "each pod takes its tpu-sync engine ID
+#       from its own name"; 850Gi memory per pod (request = limit); decode engine on 8200 behind the
+#       routing sidecar on 8000
+#   https://github.com/vllm-project/vllm-torchtpu/blob/main/src/vllm_torchtpu/distributed/kv_transfer/tpu_connector.py
+#       class TPURaidenConnector (the user guide's spelling TpuRaidenConnector and its module path
+#       ...kv_transfer.raiden.raiden_connector do not exist in the code)
+#   https://github.com/vllm-project/vllm-torchtpu/blob/main/src/vllm_torchtpu/distributed/kv_transfer/tpu_multi_connector.py
+#       TPUMultiConnector reads kv_connector_extra_config["connectors"] and synthesizes no defaults
+#   https://github.com/vllm-project/vllm-torchtpu/blob/main/src/vllm_torchtpu/offload/raiden_connector.py
+#       TPURaidenOffloadingConnector
+#   https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/user_guide/disaggregated_serving/
+#       TPU_USE_RAIDEN_KV_CACHE_MANAGER=1, TPU_RAIDEN_CONTROLLER_ADDRESS, TPU_RAIDEN_JOB_NAME, TPU_RAIDEN_ENGINE_ID, --kv-cache-dtype fp8
+#   https://llm-d.ai/docs/architecture/model-server-orchestration/disaggregatedset
+#       roles, child LWS
+#   https://llm-d.ai/docs/operations/disaggregation/safe-rollouts
+#       routing proxy as a native sidecar, preStop sleep 20 s, --shutdown-timeout=90, terminationGracePeriodSeconds 150
+#       (deliberately longer than the 15/45/75 s of the aggregated graceful-shutdown guide: the P/D guide's
+#       prefill pods must stay up until decode has pulled their KV cache; its test drains took 32-42 s)
+#   https://llm-d.ai/docs/operations/lifecycle/readiness-probes
+#       startup and readiness on /v1/models, liveness on /health; decode pods probe the engine port 8200, not the routing sidecar's 8000
+#   https://llm-d.ai/docs/api-reference/artifacts
+#       the routing sidecar image
+# The sidecar's own arguments (connector protocol, engine port) depend on the llm-d release: copy
+# them from the release overlay guides/pd-disaggregation/modelserver/tpu/v7.
+apiVersion: disaggregatedset.x-k8s.io/v1
+kind: DisaggregatedSet
+metadata:
+  name: qwen35-pd
+  namespace: llm-d-pd
+spec:
+  roles:
+  - name: prefill
+    spec:
+      replicas: 1
+      leaderWorkerTemplate:
+        size: 1
+        workerTemplate:
+          metadata:
+            labels:
+              llm-d.ai/inferenceServing: "true"
+              llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+              llm-d.ai/engine-type: vllm
+              llm-d.ai/role: prefill
+            annotations:
+              cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+          spec:
+            terminationGracePeriodSeconds: 150
+            nodeSelector:
+              cloud.google.com/gke-tpu-accelerator: tpu7x
+              cloud.google.com/gke-tpu-topology: 2x2x1
+            containers:
+            - name: modelserver
+              image: vllm/vllm-torchtpu:v0.29.0
+              command: ["vllm"]
+              args:
+              - serve
+              - Qwen/Qwen3.5-397B-A17B-FP8
+              - --tensor-parallel-size=1
+              - --prefill-context-parallel-size=8
+              - --enable-expert-parallel
+              - --kv-cache-dtype=fp8
+              - --max-model-len=262144
+              - --block-size=4352
+              - --mamba-cache-mode=align
+              - --enable-prefix-caching
+              - --prefix-cache-retention-interval=0
+              - --port=8000
+              - --shutdown-timeout=90
+              - >-
+                --kv-transfer-config={"kv_connector":"TPUMultiConnector",
+                "kv_connector_module_path":"vllm_torchtpu.distributed.kv_transfer.tpu_multi_connector",
+                "kv_role":"kv_producer","kv_connector_extra_config":{"connectors":[
+                {"kv_connector":"TPURaidenOffloadingConnector",
+                "kv_connector_module_path":"vllm_torchtpu.offload.raiden_connector",
+                "kv_role":"kv_both","kv_connector_extra_config":{"cpu_bytes_to_use":68719476736}},
+                {"kv_connector":"TPURaidenConnector",
+                "kv_connector_module_path":"vllm_torchtpu.distributed.kv_transfer.tpu_connector",
+                "kv_role":"kv_producer"}]}}
+              env:
+              - name: TPU_USE_RAIDEN_KV_CACHE_MANAGER
+                value: "1"
+              - name: TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL
+                value: "1"
+              - name: PYTHONHASHSEED
+                value: "0"
+              - name: TPU_RAIDEN_CONTROLLER_ADDRESS
+                value: qwen35-raiden-controller:50055
+              - name: TPU_RAIDEN_JOB_NAME
+                value: prefill
+              - name: TPU_RAIDEN_ENGINE_ID
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.name
+              - name: HF_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: llm-d-hf-token
+                    key: HF_TOKEN
+              ports:
+              - name: http
+                containerPort: 8000
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 20
+              resources:
+                requests:
+                  google.com/tpu: "4"
+                  memory: 850Gi
+                limits:
+                  google.com/tpu: "4"
+                  memory: 850Gi
+              startupProbe:
+                # /v1/models answers only after the model is loaded; /health is process liveness (readiness probe guide).
+                # Budget: weight load plus cold XLA compilation. Size it above your measured worst cold start.
+                httpGet:
+                  path: /v1/models
+                  port: 8000
+                initialDelaySeconds: 15
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 120
+              readinessProbe:
+                httpGet:
+                  path: /v1/models
+                  port: 8000
+                periodSeconds: 5
+                timeoutSeconds: 2
+                failureThreshold: 3
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 8000
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
+              volumeMounts:
+              - name: model-cache
+                mountPath: /root/.cache/huggingface
+              - name: dshm
+                mountPath: /dev/shm
+            volumes:
+            - name: model-cache
+              hostPath:
+                path: /var/cache/huggingface
+                type: DirectoryOrCreate
+            - name: dshm
+              emptyDir:
+                medium: Memory
+  - name: decode
+    spec:
+      replicas: 1
+      leaderWorkerTemplate:
+        size: 1
+        workerTemplate:
+          metadata:
+            labels:
+              llm-d.ai/inferenceServing: "true"
+              llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+              llm-d.ai/engine-type: vllm
+              llm-d.ai/role: decode
+            annotations:
+              cluster-autoscaler.kubernetes.io/safe-to-evict: "false"
+          spec:
+            terminationGracePeriodSeconds: 150
+            nodeSelector:
+              cloud.google.com/gke-tpu-accelerator: tpu7x
+              cloud.google.com/gke-tpu-topology: 2x2x1
+            initContainers:
+            - name: routing-proxy
+              image: ghcr.io/llm-d/llm-d-router-disagg-sidecar:main
+              restartPolicy: Always
+              ports:
+              - name: http
+                containerPort: 8000
+            containers:
+            - name: modelserver
+              image: vllm/vllm-torchtpu:v0.29.0
+              command: ["vllm"]
+              args:
+              - serve
+              - Qwen/Qwen3.5-397B-A17B-FP8
+              - --tensor-parallel-size=1
+              - --data-parallel-size=8
+              - --enable-expert-parallel
+              - --kv-cache-dtype=fp8
+              - --max-model-len=262144
+              - --block-size=4352
+              - --mamba-cache-mode=align
+              - --enable-prefix-caching
+              - --prefix-cache-retention-interval=0
+              - --port=8200
+              - --shutdown-timeout=90
+              - >-
+                --kv-transfer-config={"kv_connector":"TPURaidenConnector",
+                "kv_connector_module_path":"vllm_torchtpu.distributed.kv_transfer.tpu_connector",
+                "kv_role":"kv_consumer"}
+              env:
+              - name: TPU_USE_RAIDEN_KV_CACHE_MANAGER
+                value: "1"
+              - name: TPU_VLLM_ENABLE_UNIFIED_BLOCK_POOL
+                value: "1"
+              - name: PYTHONHASHSEED
+                value: "0"
+              - name: TPU_RAIDEN_CONTROLLER_ADDRESS
+                value: qwen35-raiden-controller:50055
+              - name: TPU_RAIDEN_JOB_NAME
+                value: decode
+              - name: TPU_RAIDEN_ENGINE_ID
+                valueFrom:
+                  fieldRef:
+                    fieldPath: metadata.name
+              - name: HF_TOKEN
+                valueFrom:
+                  secretKeyRef:
+                    name: llm-d-hf-token
+                    key: HF_TOKEN
+              ports:
+              - name: engine
+                containerPort: 8200
+              lifecycle:
+                preStop:
+                  sleep:
+                    seconds: 20
+              resources:
+                requests:
+                  google.com/tpu: "4"
+                  memory: 850Gi
+                limits:
+                  google.com/tpu: "4"
+                  memory: 850Gi
+              startupProbe:
+                # /v1/models answers only after the model is loaded; /health is process liveness (readiness probe guide).
+                # Budget: weight load plus cold XLA compilation. Size it above your measured worst cold start.
+                httpGet:
+                  path: /v1/models
+                  port: 8200
+                initialDelaySeconds: 15
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 120
+              readinessProbe:
+                httpGet:
+                  path: /v1/models
+                  port: 8200
+                periodSeconds: 5
+                timeoutSeconds: 2
+                failureThreshold: 3
+              livenessProbe:
+                httpGet:
+                  path: /health
+                  port: 8200
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 3
+              volumeMounts:
+              - name: model-cache
+                mountPath: /root/.cache/huggingface
+              - name: dshm
+                mountPath: /dev/shm
+            volumes:
+            - name: model-cache
+              hostPath:
+                path: /var/cache/huggingface
+                type: DirectoryOrCreate
+            - name: dshm
+              emptyDir:
+                medium: Memory

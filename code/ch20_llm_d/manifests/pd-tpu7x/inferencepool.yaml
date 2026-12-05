@@ -1,0 +1,24 @@
+# One InferencePool holds both roles. The EPP tells prefill pods from decode pods by their
+# llm-d.ai/role label, not by separate pools. Prefill engines serve on 8000; decode engines serve on
+# 8200 behind the routing sidecar, which listens on 8000, so one target port reaches both.
+# Sources: https://llm-d.ai/docs/architecture/disaggregation/pd-disaggregation ("Prefill and decode
+#          instances run as separate roles that are all part of the same InferencePool"),
+#          https://llm-d.ai/docs/well-lit-paths/foundations/pd-disaggregation (ports 8000 and 8200),
+#          https://llm-d.ai/docs/api-reference/inferencepool.
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata:
+  name: qwen35-pd-pool
+  namespace: llm-d-pd
+spec:
+  selector:
+    matchLabels:
+      llm-d.ai/inferenceServing: "true"
+      llm-d.ai/model: Qwen-Qwen3.5-397B-A17B-FP8
+  targetPorts:
+  - number: 8000
+  endpointPickerRef:
+    name: qwen35-pd-pool-epp
+    port:
+      number: 9002
+    failureMode: FailClose

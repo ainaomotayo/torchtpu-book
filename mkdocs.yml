@@ -1,0 +1,206 @@
+site_name: TorchTPU Book
+site_description: A book on moving PyTorch models to Cloud TPU with TorchTPU, then profiling, optimizing, training and serving them, and checking that the results are correct.
+site_url: https://ainaomotayo.github.io/torchtpu-book/
+repo_url: https://github.com/ainaomotayo/torchtpu-book
+strict: true
+hooks:
+  - tools/hooks.py
+theme:
+  name: material
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-2
+        name: Switch to system preference
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - content.tabs.link
+    - content.code.annotate
+plugins:
+  - search
+  - glightbox:
+      zoomable: true
+      draggable: false
+      skip_classes:
+        - skip-lightbox
+markdown_extensions:
+  - admonition
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - attr_list
+  - md_in_html
+  - tables
+  - footnotes
+  - toc:
+      permalink: true
+extra_css:
+  - stylesheets/book.css
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-mml-chtml.js
+nav:
+  - Home: index.md
+  - Book:
+    - book/index.md
+    - book/ch00-how-to-read.md
+    - Part I Foundations:
+      - book/part1/index.md
+      - book/part1/ch01-tpu-hardware.md
+      - book/part1/ch02-rooflines.md
+      - book/part1/ch03-torchtpu-stack.md
+      - book/part1/ch04-execution-model.md
+      - book/part1/ch05-memory-model.md
+      - book/part1/ch06-numerical-precision.md
+      - book/part1/ch07-dynamic-shapes.md
+    - Part II Run:
+      - book/part2/index.md
+      - book/part2/ch08-capacity-and-install.md
+      - book/part2/ch09-porting-models.md
+    - Part III Profile and optimize:
+      - book/part3/index.md
+      - book/part3/ch10-profiling-xprof.md
+      - book/part3/ch11-optimization-playbook.md
+      - book/part3/ch12-pallas-kernels.md
+    - Part IV Train at scale:
+      - book/part4/index.md
+      - book/part4/ch13-sharding-collectives.md
+      - book/part4/ch14-fsdp-torchtitan.md
+      - book/part4/ch15-rl-with-ray.md
+      - book/part4/ch16-case-study-training.md
+    - Part V Serve at scale:
+      - book/part5/index.md
+      - book/part5/ch17-inference-math.md
+      - book/part5/ch18-vllm-torchtpu.md
+      - book/part5/ch19-sglang-torchtpu.md
+      - book/part5/ch20-llm-d-architecture.md
+      - book/part5/ch21-operating-llm-d.md
+      - book/part5/ch22-case-study-inference.md
+    - Part VI Trust your results:
+      - book/part6/index.md
+      - book/part6/ch23-correctness.md
+      - book/part6/ch24-performance-evidence.md
+    - Part VII Extending the stack:
+      - book/part7/index.md
+      - book/part7/ch25-extending-the-stack.md
+      - book/part7/ch26-agent-workflows.md
+    - Appendix:
+      - book/appendix/conclusions.md
+      - book/appendix/production-readiness-checklist.md
+  - Guides:
+    - guides/index.md
+    - Setup:
+      - guides/install-on-a-vm.md
+      - guides/install-on-gke.md
+    - Porting:
+      - guides/port-a-hugging-face-model.md
+      - guides/port-a-custom-model.md
+    - Profiling:
+      - guides/capture-and-read-an-xprof-trace.md
+    - Kernels:
+      - guides/write-a-pallas-kernel.md
+    - Training:
+      - guides/run-torchtitan-on-tpu.md
+      - guides/fsdp-on-torchtpu.md
+      - guides/ray-on-tpu.md
+    - Serving:
+      - guides/serving/vllm-quickstart.md
+      - guides/serving/vllm-v6e-recipes.md
+      - guides/serving/vllm-v7x-recipes.md
+      - guides/serving/vllm-kubernetes.md
+      - guides/serving/vllm-offline-inference.md
+      - guides/serving/vllm-parallelism.md
+      - guides/serving/vllm-quantization.md
+      - guides/serving/vllm-speculative-decoding.md
+      - guides/serving/vllm-multihost.md
+      - guides/serving/vllm-disaggregated-serving.md
+      - guides/serving/vllm-compilation-cache.md
+      - guides/serving/vllm-benchmarking.md
+      - Profiling serving: guides/serving/vllm-profiling.md
+      - guides/serving/sglang-quickstart.md
+      - guides/serving/sglang-agentic-serving.md
+    - llm-d:
+      - guides/llm-d/quickstart-gke-tpu.md
+      - Well-lit paths:
+        - guides/llm-d/optimized-baseline.md
+        - guides/llm-d/precise-prefix-cache-routing.md
+        - guides/llm-d/p2p-prefix-cache-sharing.md
+        - guides/llm-d/tiered-prefix-cache.md
+        - guides/llm-d/pd-disaggregation.md
+        - guides/llm-d/wide-expert-parallelism.md
+        - guides/llm-d/predicted-latency.md
+        - guides/llm-d/multimodal-and-omni.md
+        - guides/llm-d/responses-api.md
+        - guides/llm-d/model-recipes.md
+      - Operations:
+        - guides/llm-d/autoscaling.md
+        - guides/llm-d/batch-serving.md
+        - guides/llm-d/rollouts.md
+        - guides/llm-d/startup.md
+        - guides/llm-d/traffic.md
+        - guides/llm-d/observability.md
+        - guides/llm-d/validation.md
+        - guides/llm-d/integrations.md
+    - Correctness and evidence:
+      - guides/parity-check-a-port.md
+      - guides/benchmark-a-training-run.md
+  - Reference:
+    - reference/index.md
+    - reference/torch-tpu-api.md
+    - reference/environment-variables.md
+    - reference/hardware.md
+    - reference/cuda-to-torchtpu.md
+    - reference/supported-models.md
+    - reference/glossary.md
+    - reference/faq.md
+    - reference/llm-d-api.md
+    - reference/llm-d-providers.md
+    - reference/roadmap.md
+  - Cheatsheets:
+    - cheatsheets/index.md
+    - Golden cheatsheet:
+      - cheatsheets/golden/index.md
+      - cheatsheets/golden/overview.md
+      - cheatsheets/golden/fundamentals.md
+      - cheatsheets/golden/how-it-works.md
+      - cheatsheets/golden/recipes.md
+      - cheatsheets/golden/diagnosis-and-evaluation.md
+      - cheatsheets/golden/extending-the-stack.md
+      - cheatsheets/golden/reference-tables.md
+    - Repositories:
+      - cheatsheets/repos/torch-tpu.md
+      - cheatsheets/repos/vllm-torchtpu.md
+      - cheatsheets/repos/sglang-torchtpu.md
+      - cheatsheets/repos/torchtitan.md
+      - cheatsheets/repos/tpu-agent-suite.md
+    - Quick reference:
+      - cheatsheets/quick/execution-and-recompiles.md
+      - cheatsheets/quick/precision.md
+      - cheatsheets/quick/collectives.md
+      - cheatsheets/quick/serving-flags.md
+      - cheatsheets/quick/profiling-steps.md
+  - Code:
+    - code/index.md

@@ -1,0 +1,7 @@
+# Optional extras. Not needed for the book's site build or for most chapters.
+#
+# jax[cpu]: runs chapter 12's Pallas kernels in the Pallas interpreter on a laptop
+# (code/ch12_pallas, code/solutions/ch12). Without it those tests are skipped.
+# Tested with jax 0.12.1. On a TPU VM, install jax next to TorchTPU instead (it is used only to
+# trace and export kernels; the TPU path of code/ch12_pallas/run.py needs it).
+jax[cpu]>=0.12.1

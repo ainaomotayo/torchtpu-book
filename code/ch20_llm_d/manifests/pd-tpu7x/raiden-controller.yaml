@@ -1,0 +1,41 @@
+# The Raiden (TPU Sync) controller: "Coordinates KV transfer metadata and pool registration across
+# Prefill and Decode workers". It moves no KV itself; pages move between engines by DMA. Both roles
+# reach it through TPU_RAIDEN_CONTROLLER_ADDRESS=qwen35-raiden-controller:50055 (default port 50055).
+# Source: https://docs.vllm.ai/projects/vllm-torchtpu/en/latest/user_guide/disaggregated_serving/
+#         (Step 1: Start the Raiden Controller).
+# The script path is relative to a vllm-torchtpu checkout (examples/disagg/run_raiden_controller.py);
+# check that your image has it at that path, or set workingDir to the checkout.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: qwen35-raiden-controller
+  namespace: llm-d-pd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: qwen35-raiden-controller
+  template:
+    metadata:
+      labels:
+        app: qwen35-raiden-controller
+    spec:
+      containers:
+      - name: controller
+        image: vllm/vllm-torchtpu:v0.29.0
+        command: ["python"]
+        args: ["examples/disagg/run_raiden_controller.py", "--port", "50055"]
+        ports:
+        - containerPort: 50055
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: qwen35-raiden-controller
+  namespace: llm-d-pd
+spec:
+  selector:
+    app: qwen35-raiden-controller
+  ports:
+  - port: 50055
+    targetPort: 50055

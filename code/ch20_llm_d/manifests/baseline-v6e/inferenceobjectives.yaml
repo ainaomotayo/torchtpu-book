@@ -1,0 +1,25 @@
+# Two workload priorities on the same pool. A request names its objective in the
+# x-llm-d-inference-objective header; negative priority marks traffic sheddable, which flow control
+# (chapter 21) holds or drops first when the pool saturates.
+# Sources: https://llm-d.ai/docs/api-reference/inferenceobjective (llm-d.ai/v1; spec.poolRefs replaced
+#          v1alpha2's poolRef; "negative values are allowed (designating requests as sheddable)"),
+#          https://llm-d.ai/docs/api-reference/epp-http-headers (the header).
+apiVersion: llm-d.ai/v1
+kind: InferenceObjective
+metadata:
+  name: interactive-agent
+  namespace: llm-d-baseline
+spec:
+  priority: 100
+  poolRefs:
+  - name: qwen3-32b-pool
+---
+apiVersion: llm-d.ai/v1
+kind: InferenceObjective
+metadata:
+  name: batch-rollouts
+  namespace: llm-d-baseline
+spec:
+  priority: -10
+  poolRefs:
+  - name: qwen3-32b-pool

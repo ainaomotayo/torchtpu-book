@@ -1,0 +1,37 @@
+# EndpointPickerConfig for prefix-aware and load-aware routing (aggregated serving: every pod runs
+# both prefill and decode). It is not a CRD: the EPP reads it once at startup from --config-file
+# (mount this ConfigMap at /etc/epp/epp-config.yaml), and a change needs an EPP restart.
+# Sources: https://llm-d.ai/docs/architecture/router/configuration (the recommended production profile:
+#          prefix-cache-scorer 3.0, kv-cache-utilization-scorer 2.0, queue-scorer 2.0; the
+#          approx-prefix-cache-producer parameters; max-score-picker is injected when no picker is
+#          referenced), https://llm-d.ai/docs/architecture/router/scheduling (plugin names).
+# The llm-d optimized-baseline well-lit path ships a different default, prefix-cache-affinity-filter
+# plus token-load-scorer, whose saturation override needs peakPrefillThroughput calibrated for your
+# model and TPU (https://llm-d.ai/docs/well-lit-paths/foundations/optimized-baseline).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: qwen3-32b-pool-epp-config
+  namespace: llm-d-baseline
+data:
+  epp-config.yaml: |
+    apiVersion: llm-d.ai/v1
+    kind: EndpointPickerConfig
+    plugins:
+    - type: prefix-cache-scorer
+    - type: approx-prefix-cache-producer
+      parameters:
+        blockSizeTokens: 64
+        maxPrefixTokensToMatch: 16384
+        lruCapacityPerServer: 31250
+    - type: kv-cache-utilization-scorer
+    - type: queue-scorer
+    schedulingProfiles:
+    - name: default
+      plugins:
+      - pluginRef: prefix-cache-scorer
+        weight: 3.0
+      - pluginRef: kv-cache-utilization-scorer
+        weight: 2.0
+      - pluginRef: queue-scorer
+        weight: 2.0
